@@ -1,0 +1,26 @@
+# 股票策略历史回测系统 - 全局配置
+
+# 回测参数
+backtest:
+  initial_capital: 1000000     # 初始资金 100万
+  start_date: "1990-12-19"    # A股起点（上交所开业）
+  end_date: null               # null = 最新日期
+  benchmark: "000300"          # 基准指数（沪深300）
+
+# 交易规则
+trading:
+  commission: 0.00025          # 佣金 万2.5
+  stamp_tax: 0.0005            # 印花税（仅卖出）
+  slippage: 0.001              # 滑点 0.1%
+  min_lot: 100                 # 最小交易单位（A股100股）
+  t_plus: 1                    # T+1
+
+# 风控
+risk:
+  max_holdings: 20             # 单策略最大持仓数
+  position_limit: 0.95         # 仓位上限 95%（留现金）
+
+# 数据
+data:
+  cache_dir: "data/cache"      # 本地缓存目录
+  adjust: "qfq"                # 前复权（qfq）或后复权（hfq）

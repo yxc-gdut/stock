@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>分红除权 T+N 走势回测报告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0f1117; color: #e0e0e0; line-height: 1.6; }
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+h1 { text-align: center; font-size: 28px; color: #fff; margin-bottom: 8px; }
+h2 { font-size: 20px; color: #8b9cf7; margin: 30px 0 15px; border-bottom: 1px solid #2a2d3a; padding-bottom: 8px; }
+h3 { font-size: 16px; color: #aaa; margin: 15px 0 8px; }
+
+/* Summary cards */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin: 20px 0; }
+.card { background: #1a1d2e; border: 1px solid #2a2d3a; border-radius: 10px; padding: 18px; text-align: center; }
+.card .label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+.card .value { font-size: 28px; font-weight: 700; margin-top: 5px; }
+.card .value.positive { color: #4caf50; }
+.card .value.negative { color: #f44336; }
+.card .value.neutral { color: #fff; }
+.card.sub .value { font-size: 22px; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 13px; }
+th { background: #1a1d2e; color: #8b9cf7; padding: 10px 12px; text-align: left; position: sticky; top: 0; z-index: 10; }
+td { padding: 8px 12px; border-bottom: 1px solid #1e2130; }
+tr:hover { background: #1a1d2e; }
+.positive { color: #4caf50; font-weight: 600; }
+.negative { color: #f44336; font-weight: 600; }
+.highlight { background: #2a1d3a !important; }
+
+/* Charts */
+.chart-container { background: #1a1d2e; border: 1px solid #2a2d3a; border-radius: 10px; padding: 20px; margin: 15px 0; }
+.charts-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 15px; }
+
+/* Bank highlight */
+.bank-row td { background: #1a2e1a !important; }
+
+/* Trade table controls */
+.controls { display: flex; gap: 10px; margin: 15px 0; flex-wrap: wrap; align-items: center; }
+.controls input, .controls select, .controls button {
+    padding: 8px 14px; border-radius: 6px; border: 1px solid #2a2d3a;
+    background: #1a1d2e; color: #e0e0e0; font-size: 13px;
+}
+.controls button { background: #8b9cf7; color: #fff; cursor: pointer; border: none; }
+.controls button:hover { background: #7b8ce7; }
+.trade-count { font-size: 13px; color: #888; margin-left: 10px; }
+
+/* Pagination */
+.pagination { display: flex; gap: 5px; align-items: center; margin-top: 10px; }
+.pagination button { padding: 6px 12px; border-radius: 4px; border: 1px solid #2a2d3a; background: #1a1d2e; color: #e0e0e0; cursor: pointer; font-size: 12px; }
+.pagination button.active { background: #8b9cf7; color: #fff; }
+.pagination button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* Scrollable table */
+.table-wrapper { max-height: 600px; overflow-y: auto; border-radius: 8px; border: 1px solid #2a2d3a; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>📊 分红除权 T+N 走势回测</h1>
+<p style="text-align:center;color:#888;margin-bottom:20px" id="subtitle"></p>
+
+<div class="summary" id="summary"></div>
+
+<h2>⏱️ 不同持有期对比</h2>
+<div class="chart-container">
+    <canvas id="holdChart" height="100"></canvas>
+</div>
+<table id="holdTable"></table>
+
+<h2>🏦 银行股 vs 非银行股</h2>
+<div class="charts-row">
+    <div class="chart-container">
+        <canvas id="bankChart" height="140"></canvas>
+    </div>
+    <div class="chart-container">
+        <canvas id="bankDistChart" height="140"></canvas>
+    </div>
+</div>
+<table id="bankTable"></table>
+
+<h2>📅 分年份统计</h2>
+<div class="charts-row">
+    <div class="chart-container">
+        <canvas id="yearlyChart" height="160"></canvas>
+    </div>
+    <div class="chart-container">
+        <canvas id="yearlyWinChart" height="160"></canvas>
+    </div>
+</div>
+<div class="table-wrapper"><table id="yearlyTable"></table></div>
+
+<h2>🏭 分行业统计（Top 30）</h2>
+<div class="chart-container">
+    <canvas id="industryChart" height="200"></canvas>
+</div>
+<div class="table-wrapper"><table id="industryTable"></table></div>
+
+<h2>💰 股息率 vs 短期收益</h2>
+<div class="charts-row">
+    <div class="chart-container">
+        <canvas id="divChart" height="140"></canvas>
+    </div>
+    <div class="chart-container">
+        <canvas id="divWinChart" height="140"></canvas>
+    </div>
+</div>
+<table id="divTable"></table>
+
+<h2>📋 详细交易列表（T+<span id="holdLabel"></span>）</h2>
+<div class="controls">
+    <input type="text" id="searchInput" placeholder="搜索代码/名称...">
+    <select id="industryFilter"><option value="">全部行业</option></select>
+    <select id="yearFilter"><option value="">全部年份</option></select>
+    <button onclick="filterTrades()">筛选</button>
+    <button onclick="resetFilter()">重置</button>
+    <span class="trade-count" id="tradeCount"></span>
+</div>
+<div class="table-wrapper">
+    <table id="tradeTable">
+        <thead>
+            <tr>
+                <th style="cursor:pointer" onclick="sortBy('code')">代码 ↕</th>
+                <th style="cursor:pointer" onclick="sortBy('name')">名称 ↕</th>
+                <th>行业</th>
+                <th style="cursor:pointer" onclick="sortBy('ex_date')">除权日 ↕</th>
+                <th>买入日</th>
+                <th style="cursor:pointer" onclick="sortBy('buy_price')">买入价 ↕</th>
+                <th>卖出日</th>
+                <th style="cursor:pointer" onclick="sortBy('sell_price')">卖出价 ↕</th>
+                <th style="cursor:pointer" onclick="sortBy('return_pct')">收益率 ↕</th>
+                <th>每10股派息</th>
+            </tr>
+        </thead>
+        <tbody id="tradeBody"></tbody>
+    </table>
+</div>
+<div class="pagination" id="pagination"></div>
+
+</div>
+
+<script>
+const PAGE_SIZE = 100;
+let allTrades = [];
+let filteredTrades = [];
+let currentPage = 1;
+let sortField = 'return_pct';
+let sortDir = -1;
+
+// Color helpers
+const CHART_COLORS = {
+    positive: '#4caf50',
+    negative: '#f44336',
+    neutral: '#ff9800',
+    primary: '#8b9cf7',
+    secondary: '#6c7ae0',
+    bank: '#4caf50',
+    nonbank: '#ff9800',
+};
+
+function renderSummary(d) {
+    const s = d.hold_days_stats[String(d.params.default_hold)] || {};
+    const el = document.getElementById('summary');
+    document.getElementById('subtitle').textContent =
+        `${d.params.start_year}年至今 | 除权日开盘买入 | 共 ${s.total_trades?.toLocaleString() || 0} 笔交易`;
+    document.getElementById('holdLabel').textContent = d.params.default_hold;
+
+    const cls = v => v > 0 ? 'positive' : v < 0 ? 'negative' : 'neutral';
+    el.innerHTML = [
+        { label: '总交易笔数', value: s.total_trades?.toLocaleString() || 0, c: 'neutral' },
+        { label: '胜率', value: (s.win_rate || 0) + '%', c: cls(s.win_rate - 50) },
+        { label: '平均收益', value: (s.avg_return || 0).toFixed(2) + '%', c: cls(s.avg_return) },
+        { label: '中位收益', value: (s.median_return || 0).toFixed(2) + '%', c: cls(s.median_return) },
+        { label: '最大单笔', value: (s.max_return || 0).toFixed(1) + '%', c: cls(s.max_return) },
+        { label: '最大亏损', value: (s.min_return || 0).toFixed(1) + '%', c: cls(s.min_return) },
+    ].map(c => `<div class="card"><div class="label">${c.label}</div><div class="value ${c.c}">${c.value}</div></div>`).join('');
+}
+
+function renderHoldTable(d) {
+    const tbl = document.getElementById('holdTable');
+    const stats = d.hold_days_stats;
+    let html = '<tr><th>持有期</th><th>交易笔数</th><th>胜率</th><th>平均收益</th><th>中位收益</th><th>最大盈利</th><th>最大亏损</th><th>标准差</th></tr>';
+    for (const [h, s] of Object.entries(stats).sort((a,b) => +a[0] - +b[0])) {
+        const isDefault = +h === d.params.default_hold;
+        html += `<tr${isDefault ? ' class="highlight"' : ''}>
+            <td><strong>T+${h}</strong>${isDefault ? ' ★' : ''}</td>
+            <td>${s.total_trades.toLocaleString()}</td>
+            <td class="${s.win_rate>50?'positive':s.win_rate<50?'negative':''}">${s.win_rate}%</td>
+            <td class="${s.avg_return>0?'positive':s.avg_return<0?'negative':''}">${s.avg_return.toFixed(2)}%</td>
+            <td class="${s.median_return>0?'positive':s.median_return<0?'negative':''}">${s.median_return.toFixed(2)}%</td>
+            <td class="positive">${s.max_return.toFixed(1)}%</td>
+            <td class="negative">${s.min_return.toFixed(1)}%</td>
+            <td>${s.std_return.toFixed(2)}%</td></tr>`;
+    }
+    tbl.innerHTML = html;
+}
+
+function renderHoldChart(d) {
+    const stats = d.hold_days_stats;
+    const labels = Object.keys(stats).sort((a,b) => +a - +b).map(k => 'T+' + k);
+    const avgs = labels.map((_, i) => stats[Object.keys(stats).sort((a,b) => +a - +b)[i]].avg_return);
+    const medians = labels.map((_, i) => stats[Object.keys(stats).sort((a,b) => +a - +b)[i]].median_return);
+    const wins = labels.map((_, i) => stats[Object.keys(stats).sort((a,b) => +a - +b)[i]].win_rate);
+
+    new Chart(document.getElementById('holdChart'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label: '平均收益(%)', data: avgs, backgroundColor: CHART_COLORS.primary, borderRadius: 4 },
+                { label: '中位收益(%)', data: medians, backgroundColor: CHART_COLORS.secondary, borderRadius: 4 },
+                { label: '胜率(%)', data: wins, backgroundColor: wins.map(w => w > 50 ? CHART_COLORS.positive : CHART_COLORS.negative), borderRadius: 4 },
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#aaa' } } },
+            scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' } } }
+        }
+    });
+}
+
+function renderBank(d) {
+    const bs = d.bank_stats, ns = d.non_bank_stats;
+    if (!bs || !ns) return;
+
+    document.getElementById('bankTable').innerHTML = `
+        <tr><th></th><th>交易笔数</th><th>胜率</th><th>平均收益</th><th>中位收益</th></tr>
+        <tr class="bank-row"><td><strong>🏦 银行股</strong></td><td>${bs.count.toLocaleString()}</td>
+            <td class="${bs.win_rate>50?'positive':'negative'}">${bs.win_rate}%</td>
+            <td class="${bs.avg_return>0?'positive':'negative'}">${bs.avg_return.toFixed(2)}%</td>
+            <td class="${bs.median_return>0?'positive':'negative'}">${bs.median_return.toFixed(2)}%</td></tr>
+        <tr><td><strong>其他行业</strong></td><td>${ns.count.toLocaleString()}</td>
+            <td class="${ns.win_rate>50?'positive':'negative'}">${ns.win_rate}%</td>
+            <td class="${ns.avg_return>0?'positive':'negative'}">${ns.avg_return.toFixed(2)}%</td>
+            <td class="${ns.median_return>0?'positive':'negative'}">${ns.median_return.toFixed(2)}%</td></tr>`;
+
+    new Chart(document.getElementById('bankChart'), {
+        type: 'bar',
+        data: {
+            labels: ['银行股', '非银行股'],
+            datasets: [
+                { label: '平均收益(%)', data: [bs.avg_return, ns.avg_return],
+                  backgroundColor: [CHART_COLORS.bank, CHART_COLORS.nonbank], borderRadius: 6 },
+                { label: '胜率(%)', data: [bs.win_rate, ns.win_rate],
+                  backgroundColor: ['rgba(76,175,80,0.4)', 'rgba(255,152,0,0.4)'], borderRadius: 6 },
+            ]
+        },
+        options: { responsive: true, plugins: { legend: { labels: { color: '#aaa' } } },
+                   scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' } } } }
+    });
+
+    // Distribution
+    const bankRets = d.trades.filter(t => t.industry && t.industry.includes('银行')).map(t => t.return_pct);
+    const nonBankRets = d.trades.filter(t => !t.industry || !t.industry.includes('银行')).map(t => t.return_pct);
+    const bins = [-20,-15,-10,-5,0,5,10,15,20];
+    function hist(data, bins) {
+        const counts = new Array(bins.length - 1).fill(0);
+        data.forEach(v => { for (let i = 0; i < bins.length - 1; i++) if (v >= bins[i] && v < bins[i+1]) { counts[i]++; break; } });
+        return counts;
+    }
+    const labels = bins.slice(0,-1).map((b,i) => `${b}~${bins[i+1]}%`);
+    new Chart(document.getElementById('bankDistChart'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label: '银行股', data: hist(bankRets, bins), backgroundColor: 'rgba(76,175,80,0.7)', borderRadius: 3 },
+                { label: '非银行股', data: hist(nonBankRets, bins), backgroundColor: 'rgba(255,152,0,0.5)', borderRadius: 3 },
+            ]
+        },
+        options: { responsive: true, plugins: { legend: { labels: { color: '#aaa' } } },
+                   scales: { x: { ticks: { color: '#aaa', maxRotation: 45 }, title: { display: true, text: '收益率区间', color: '#888' } },
+                             y: { ticks: { color: '#aaa' }, title: { display: true, text: '笔数', color: '#888' } } } }
+    });
+}
+
+function renderYearly(d) {
+    const ys = d.yearly_stats;
+    const years = Object.keys(ys).sort();
+    document.getElementById('yearlyTable').innerHTML =
+        '<tr><th>年份</th><th>交易笔数</th><th>胜率</th><th>平均收益</th><th>中位收益</th></tr>' +
+        years.map(y => {
+            const s = ys[y];
+            return `<tr><td><strong>${y}</strong></td><td>${s.count.toLocaleString()}</td>
+                <td class="${s.win_rate>50?'positive':s.win_rate<50?'negative':''}">${s.win_rate}%</td>
+                <td class="${s.avg>0?'positive':s.avg<0?'negative':''}">${s.avg.toFixed(2)}%</td>
+                <td class="${s.median>0?'positive':s.median<0?'negative':''}">${s.median.toFixed(2)}%</td></tr>`;
+        }).join('');
+
+    const ctx1 = document.getElementById('yearlyChart');
+    new Chart(ctx1, {
+        type: 'bar',
+        data: {
+            labels: years,
+            datasets: [{
+                label: '平均收益(%)', data: years.map(y => ys[y].avg),
+                backgroundColor: years.map(y => ys[y].avg >= 0 ? CHART_COLORS.positive : CHART_COLORS.negative),
+                borderRadius: 3
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { labels: { color: '#aaa' } } },
+                   scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' } } } }
+    });
+
+    new Chart(document.getElementById('yearlyWinChart'), {
+        type: 'line',
+        data: {
+            labels: years,
+            datasets: [{
+                label: '胜率(%)', data: years.map(y => ys[y].win_rate),
+                borderColor: CHART_COLORS.primary, backgroundColor: 'rgba(139,156,247,0.1)',
+                fill: true, tension: 0.3
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { labels: { color: '#aaa' } } },
+                   scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' }, min: 30, max: 70 } }
+    });
+}
+
+function renderIndustry(d) {
+    const is_ = d.industry_stats;
+    const entries = Object.entries(is_).sort((a,b) => b[1].count - a[1].count).slice(0, 30);
+
+    document.getElementById('industryTable').innerHTML =
+        '<tr><th>行业</th><th>交易笔数</th><th>胜率</th><th>平均收益</th><th>中位收益</th></tr>' +
+        entries.map(([ind, s]) => {
+            const isBank = ind.includes('银行');
+            return `<tr${isBank ? ' class="bank-row"' : ''}><td><strong>${ind}</strong></td><td>${s.count.toLocaleString()}</td>
+                <td class="${s.win_rate>50?'positive':s.win_rate<50?'negative':''}">${s.win_rate}%</td>
+                <td class="${s.avg>0?'positive':s.avg<0?'negative':''}">${s.avg.toFixed(2)}%</td>
+                <td class="${s.median>0?'positive':s.median<0?'negative':''}">${s.median.toFixed(2)}%</td></tr>`;
+        }).join('');
+
+    new Chart(document.getElementById('industryChart'), {
+        type: 'bar',
+        data: {
+            labels: entries.map(([ind]) => ind),
+            datasets: [{
+                label: '胜率(%)', data: entries.map(([,s]) => s.win_rate),
+                backgroundColor: entries.map(([ind,s]) => ind.includes('银行') ? CHART_COLORS.bank :
+                    s.win_rate > 50 ? CHART_COLORS.positive : CHART_COLORS.negative),
+                borderRadius: 3
+            }]
+        },
+        options: { indexAxis: 'y', responsive: true,
+                   plugins: { legend: { labels: { color: '#aaa' } } },
+                   scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa', font: { size: 11 } } } } }
+    });
+}
+
+function renderDiv(d) {
+    const ds = d.div_stats;
+    const order = ['>=6% (高股息)', '4-6%', '2-4%', '0-2%', '无分红'].filter(g => ds[g]);
+
+    document.getElementById('divTable').innerHTML =
+        '<tr><th>股息率分组</th><th>交易笔数</th><th>胜率</th><th>平均收益</th></tr>' +
+        order.map(g => {
+            const s = ds[g];
+            return `<tr><td><strong>${g}</strong></td><td>${s.count.toLocaleString()}</td>
+                <td class="${s.win_rate>50?'positive':s.win_rate<50?'negative':''}">${s.win_rate}%</td>
+                <td class="${s.avg>0?'positive':s.avg<0?'negative':''}">${s.avg.toFixed(2)}%</td></tr>`;
+        }).join('');
+
+    new Chart(document.getElementById('divChart'), {
+        type: 'bar',
+        data: {
+            labels: order,
+            datasets: [{
+                label: '平均收益(%)', data: order.map(g => ds[g].avg),
+                backgroundColor: CHART_COLORS.primary, borderRadius: 6
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { labels: { color: '#aaa' } } },
+                   scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' } } } }
+    });
+
+    new Chart(document.getElementById('divWinChart'), {
+        type: 'bar',
+        data: {
+            labels: order,
+            datasets: [{
+                label: '胜率(%)', data: order.map(g => ds[g].win_rate),
+                backgroundColor: order.map(g => ds[g].win_rate > 50 ? CHART_COLORS.positive : CHART_COLORS.negative),
+                borderRadius: 6
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { labels: { color: '#aaa' } } },
+                   scales: { x: { ticks: { color: '#aaa' } }, y: { ticks: { color: '#aaa' } } } }
+    });
+}
+
+// Trade table
+function populateFilters(d) {
+    const industries = [...new Set(d.trades.map(t => t.industry).filter(Boolean))].sort();
+    const years = [...new Set(d.trades.map(t => t.ex_date.slice(0,4)))].sort();
+    document.getElementById('industryFilter').innerHTML = '<option value="">全部行业</option>' +
+        industries.map(i => `<option value="${i}">${i}</option>`).join('');
+    document.getElementById('yearFilter').innerHTML = '<option value="">全部年份</option>' +
+        years.map(y => `<option value="${y}">${y}</option>`).join('');
+}
+
+function renderTrades(trades) {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const page = trades.slice(start, start + PAGE_SIZE);
+    const tbody = document.getElementById('tradeBody');
+    tbody.innerHTML = page.map(t => {
+        const cls = t.return_pct > 0 ? 'positive' : t.return_pct < 0 ? 'negative' : '';
+        const isBank = t.industry && t.industry.includes('银行');
+        return `<tr${isBank ? ' class="bank-row"' : ''}>
+            <td>${t.code}</td><td>${t.name}</td><td>${t.industry || '-'}</td>
+            <td>${t.ex_date}</td><td>${t.buy_date}</td><td>${t.buy_price.toFixed(2)}</td>
+            <td>${t.sell_date}</td><td>${t.sell_price.toFixed(2)}</td>
+            <td class="${cls}">${t.return_pct > 0 ? '+' : ''}${t.return_pct.toFixed(2)}%</td>
+            <td>${t.div_amount > 0 ? t.div_amount.toFixed(2) : '-'}</td></tr>`;
+    }).join('');
+
+    document.getElementById('tradeCount').textContent = `共 ${trades.length.toLocaleString()} 条`;
+
+    // Pagination
+    const totalPages = Math.ceil(trades.length / PAGE_SIZE);
+    const pag = document.getElementById('pagination');
+    if (totalPages <= 1) { pag.innerHTML = ''; return; }
+
+    let html = `<button ${currentPage<=1?'disabled':''} onclick="goPage(1)">首页</button>`;
+    html += `<button ${currentPage<=1?'disabled':''} onclick="goPage(${currentPage-1})">上一页</button>`;
+
+    const maxShow = 7;
+    let startP = Math.max(1, currentPage - 3);
+    let endP = Math.min(totalPages, startP + maxShow - 1);
+    if (endP - startP < maxShow - 1) startP = Math.max(1, endP - maxShow + 1);
+
+    if (startP > 1) html += '<button disabled>...</button>';
+    for (let p = startP; p <= endP; p++) {
+        html += `<button class="${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    }
+    if (endP < totalPages) html += '<button disabled>...</button>';
+
+    html += `<button ${currentPage>=totalPages?'disabled':''} onclick="goPage(${currentPage+1})">下一页</button>`;
+    html += `<button ${currentPage>=totalPages?'disabled':''} onclick="goPage(${totalPages})">末页</button>`;
+    html += `<span style="margin-left:10px;color:#888">${currentPage}/${totalPages}</span>`;
+    pag.innerHTML = html;
+}
+
+function filterTrades() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const ind = document.getElementById('industryFilter').value;
+    const year = document.getElementById('yearFilter').value;
+    filteredTrades = allTrades.filter(t =>
+        (!search || t.code.includes(search) || t.name.toLowerCase().includes(search)) &&
+        (!ind || t.industry === ind) &&
+        (!year || t.ex_date.startsWith(year))
+    );
+    if (sortField) {
+        filteredTrades.sort((a, b) => {
+            let va = a[sortField], vb = b[sortField];
+            if (typeof va === 'string') return va.localeCompare(vb) * sortDir;
+            return (va - vb) * sortDir;
+        });
+    }
+    currentPage = 1;
+    renderTrades(filteredTrades);
+}
+
+function resetFilter() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('industryFilter').value = '';
+    document.getElementById('yearFilter').value = '';
+    filteredTrades = [...allTrades];
+    sortField = 'return_pct'; sortDir = -1;
+    filteredTrades.sort((a, b) => (b.return_pct - a.return_pct));
+    currentPage = 1;
+    renderTrades(filteredTrades);
+}
+
+function sortBy(field) {
+    if (sortField === field) { sortDir *= -1; } else { sortField = field; sortDir = -1; }
+    filteredTrades.sort((a, b) => {
+        let va = a[field], vb = b[field];
+        if (typeof va === 'string') return va.localeCompare(vb) * sortDir;
+        return (va - vb) * sortDir;
+    });
+    renderTrades(filteredTrades);
+}
+
+function goPage(p) { currentPage = p; renderTrades(filteredTrades); }
+
+// Init
+fetch('ex_dividend_t15_result.json')
+    .then(r => r.json())
+    .then(d => {
+        allTrades = d.trades;
+        filteredTrades = [...allTrades].sort((a,b) => b.return_pct - a.return_pct);
+        renderSummary(d);
+        renderHoldChart(d);
+        renderHoldTable(d);
+        renderBank(d);
+        renderYearly(d);
+        renderIndustry(d);
+        renderDiv(d);
+        populateFilters(d);
+        renderTrades(filteredTrades);
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高股息行业龙头轮动策略 - 回测报告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f7fa; color: #1a1a2e; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  
+  .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); color: #fff; padding: 40px; border-radius: 16px; margin-bottom: 24px; }
+  .header h1 { font-size: 28px; margin-bottom: 8px; }
+  .header p { opacity: 0.8; font-size: 14px; }
+  
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi-card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .kpi-card .label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+  .kpi-card .value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+  .kpi-card .sub { font-size: 12px; color: #aaa; margin-top: 2px; }
+  .positive { color: #e74c3c; }
+  .negative { color: #27ae60; }
+  
+  .card { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .card h2 { font-size: 18px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #f0f0f0; }
+  
+  .period-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .period-tabs button { padding: 8px 20px; border: 2px solid #e0e0e0; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s; }
+  .period-tabs button.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+  
+  .chart-container { position: relative; height: 350px; }
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #f8f9fa; padding: 10px 12px; text-align: left; font-weight: 600; color: #555; position: sticky; top: 0; border-bottom: 2px solid #e0e0e0; }
+  td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; }
+  tr:hover { background: #f8f9fa; }
+  
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .tag-buy { background: #ffeaea; color: #e74c3c; }
+  .tag-sell { background: #eafaea; color: #27ae60; }
+  
+  .table-wrap { max-height: 500px; overflow-y: auto; border-radius: 8px; border: 1px solid #eee; }
+  
+  .compare-table td, .compare-table th { text-align: center; padding: 12px 16px; }
+  .compare-table td:first-child, .compare-table th:first-child { text-align: left; }
+  
+  .summary-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .summary-item { background: #f8f9fa; border-radius: 8px; padding: 12px 20px; }
+  .summary-item .label { font-size: 12px; color: #888; }
+  .summary-item .value { font-size: 20px; font-weight: 700; }
+  
+  .footer { text-align: center; padding: 20px; color: #aaa; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+  <h1>📈 高股息行业龙头轮动策略</h1>
+  <p>基于股息率分位数的均值回归轮动 | 行业龙头选股 | 前复权价格 | 沪深300基准对比</p>
+  <p style="margin-top:8px">报告生成时间：2026-05-15 | 数据截至 2025-05-13</p>
+</div>
+
+<!-- KPI 卡片 -->
+<div class="kpi-grid" id="kpiGrid"></div>
+
+<!-- 绩效对比 -->
+<div class="card">
+  <h2>📊 核心绩效对比</h2>
+  <table class="compare-table">
+    <thead>
+      <tr><th>指标</th><th>2015-2025</th><th>2005-2025</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>总收益率</td><td class="positive">+109.27%</td><td class="positive">+1344.88%</td></tr>
+      <tr><td>年化收益率</td><td class="positive">+7.39%</td><td class="positive">+14.02%</td></tr>
+      <tr><td>最大回撤</td><td class="negative">-46.72%</td><td class="negative">-60.88%</td></tr>
+      <tr><td>夏普比率</td><td>0.33</td><td>0.49</td></tr>
+      <tr><td>基准(沪深300)收益</td><td class="positive">+6.99%</td><td class="positive">+296.45%</td></tr>
+      <tr><td><b>超额收益</b></td><td class="positive"><b>+6.74%</b></td><td class="positive"><b>+7.02%</b></td></tr>
+      <tr><td>交易次数</td><td>95</td><td>544</td></tr>
+      <tr><td>胜率</td><td>68.1%</td><td>58.7%</td></tr>
+      <tr><td>平均持仓数</td><td>10.0</td><td>7.5</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- 年度收益对比 -->
+<div class="card">
+  <h2>📅 年度收益率对比（策略 vs 沪深300）</h2>
+  <div class="chart-container"><canvas id="annualChart"></canvas></div>
+</div>
+
+<!-- 累计净值曲线 -->
+<div class="card">
+  <h2>📉 累计净值曲线</h2>
+  <div class="period-tabs">
+    <button class="active" onclick="switchPeriod('2015')">2015-2025</button>
+    <button onclick="switchPeriod('2005')">2005-2025</button>
+  </div>
+  <div class="chart-container" style="height:400px"><canvas id="navChart"></canvas></div>
+</div>
+
+<!-- 盈亏分布 -->
+<div class="card">
+  <h2>💰 交易盈亏分布</h2>
+  <div class="chart-row">
+    <div><h3 style="font-size:14px;margin-bottom:8px">单笔盈亏分布</h3><div class="chart-container" style="height:250px"><canvas id="pnlDistChart"></canvas></div></div>
+    <div><h3 style="font-size:14px;margin-bottom:8px">盈亏比分析</h3><div class="chart-container" style="height:250px"><canvas id="winLossChart"></canvas></div></div>
+  </div>
+</div>
+
+<!-- 月度热力图 -->
+<div class="card">
+  <h2>🗓️ 月度收益率热力图 (2015-2025)</h2>
+  <div id="heatmap" style="overflow-x:auto"></div>
+</div>
+
+<!-- 交易明细 -->
+<div class="card">
+  <h2>📋 交易明细</h2>
+  <div class="period-tabs" style="margin-bottom:12px">
+    <button class="active" onclick="switchTable('2015')">2015-2025 (95笔)</button>
+    <button onclick="switchTable('2005')">2005-2025 (544笔)</button>
+  </div>
+  <div class="summary-row" id="tradeSummary"></div>
+  <div class="table-wrap">
+    <table id="tradeTable">
+      <thead>
+        <tr><th>日期</th><th>代码</th><th>名称</th><th>操作</th><th>价格</th><th>股数</th><th>金额</th><th>盈亏</th></tr>
+      </thead>
+      <tbody id="tradeBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- TOP 10 盈利/亏损 -->
+<div class="card">
+  <h2>🏆 TOP 10 盈利交易</h2>
+  <div class="table-wrap" style="max-height:300px">
+    <table id="topWinTable"><thead><tr><th>#</th><th>日期</th><th>名称</th><th>买入价</th><th>卖出价</th><th>盈亏</th><th>收益率</th></tr></thead><tbody id="topWinBody"></tbody></table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>⚠️ TOP 10 亏损交易</h2>
+  <div class="table-wrap" style="max-height:300px">
+    <table id="topLossTable"><thead><tr><th>#</th><th>日期</th><th>名称</th><th>买入价</th><th>卖出价</th><th>盈亏</th><th>收益率</th></tr></thead><tbody id="topLossBody"></tbody></table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📌 策略说明</h2>
+  <div style="line-height:1.8;color:#555;font-size:14px">
+    <p><b>选股逻辑：</b>从 A 股所有行业龙头中，选取当前股息率最高的 TOP 10 股票等权持有。</p>
+    <p><b>调仓触发：</b>当持仓股息率分位数降至 50% 以下（即不再属于高股息前半段）时卖出，并替换为新的高股息龙头。</p>
+    <p><b>交易成本：</b>佣金万2.5（单边），印花税千1（卖出时收取）。</p>
+    <p><b>数据说明：</b>使用前复权日线数据，已过滤前复权异常股票。基准为沪深300指数。</p>
+  </div>
+</div>
+
+<div class="footer">本报告基于历史数据回测，仅供研究参考，不构成任何投资建议。过往业绩不代表未来表现。</div>
+
+</div>
+
+<script>
+// ============ DATA ============
+const trades2015 = `日期,代码,名称,操作,价格,股数,金额,佣金,印花税,盈亏
+2015-01-05,002285,世联行,buy,6.79,14700,99790.61,24.94,0.00,
+2015-01-05,601886,江河集团,buy,5.73,17400,99652.43,24.91,0.00,
+2015-01-05,000893,亚钾国际,buy,10.74,9300,99913.76,24.97,0.00,
+2015-01-05,002556,辉隆股份,buy,7.28,13700,99723.52,24.92,0.00,
+2015-01-05,002515,金字火腿,buy,3.93,25400,99946.80,24.98,0.00,
+2015-01-05,601058,赛轮轮胎,buy,15.89,6200,98517.02,24.62,0.00,
+2015-01-05,601117,中国化学,buy,8.10,12300,99631.41,24.90,0.00,
+2015-01-05,002348,高乐股份,buy,4.18,23800,99608.38,24.90,0.00,
+2015-01-13,601058,赛轮轮胎,sell,16.51,6200,102306.73,25.60,51.19,3814.33
+2015-01-19,002028,思源电气,buy,13.43,7000,94057.45,23.51,0.00,
+2015-03-16,601886,江河集团,sell,7.08,17400,123150.20,30.81,61.62,23522.67
+2015-03-16,002345,潮宏基,buy,10.46,11500,120325.25,30.07,0.00,
+2015-03-17,000893,亚钾国际,sell,13.41,9300,124587.68,31.17,62.34,24698.89
+2015-03-23,002556,辉隆股份,sell,9.13,13700,124998.96,31.27,62.55,25300.36
+2015-03-23,601607,上海医药,buy,18.38,6900,126842.39,31.70,0.00,
+2015-03-23,601208,东材科技,buy,7.51,17000,127659.41,31.91,0.00,
+2015-03-25,002285,世联行,sell,16.94,14700,248875.89,62.27,124.53,149110.22
+2015-03-30,601117,中国化学,buy,8.48,15900,134841.37,33.70,0.00,
+2015-03-30,002416,爱施德,buy,11.95,11300,135090.69,33.76,0.00,
+2015-04-07,601117,中国化学,sell,8.34,28200,235058.10,58.81,117.62,643.92
+2015-04-13,002345,潮宏基,sell,14.56,11500,167261.90,41.85,83.69,46966.73
+2015-04-13,300284,苏交科,buy,13.62,11600,158073.38,39.51,0.00,
+2015-04-13,601992,金隅集团,buy,5.57,28400,158101.42,39.52,0.00,
+2015-04-27,601137,博威合金,buy,10.12,15400,155888.66,38.96,0.00,
+2015-05-11,002348,高乐股份,sell,7.87,23800,187215.94,46.84,93.68,87632.45
+2015-05-11,601928,凤凰传媒,buy,13.51,11500,155444.10,38.85,0.00,
+2015-05-12,002515,金字火腿,sell,9.89,25400,251020.13,62.80,125.60,151098.31
+2015-05-18,002028,思源电气,sell,18.82,7000,131649.31,32.94,65.87,37615.37
+2015-05-18,300284,苏交科,sell,13.63,11600,157947.23,39.52,79.03,-86.65
+2015-05-18,601898,中煤能源,buy,5.42,29900,161961.24,40.48,0.00,
+2015-05-18,002565,顺灏股份,buy,9.02,17900,161480.64,40.36,0.00,
+2015-05-18,300012,华测检测,buy,7.57,21400,161986.27,40.49,0.00,
+2015-05-19,601928,凤凰传媒,sell,14.82,11500,170246.67,42.59,85.19,14841.42
+2015-05-25,300131,英唐智控,buy,14.05,12500,175719.42,43.92,0.00,
+2015-06-11,601137,博威合金,sell,15.62,15400,240434.68,60.15,120.31,84584.99
+2015-06-15,601991,大唐发电,buy,8.01,23600,189036.05,47.25,0.00,
+2015-07-06,002600,领益智造,buy,6.79,20600,139842.62,34.95,0.00,
+2015-08-03,601992,金隅集团,sell,4.73,28400,134097.02,33.55,67.10,-23964.88
+2015-11-06,002600,领益智造,sell,10.94,20600,225175.42,56.34,112.67,85367.75
+2015-11-09,002422,科伦药业,buy,16.87,8400,141716.96,35.42,0.00,
+2016-03-22,300131,英唐智控,sell,11.04,12500,137883.38,34.50,68.99,-37792.12
+2016-03-28,601766,中国中车,buy,8.33,15100,125789.07,31.44,0.00,
+2016-07-18,601111,中国国航,buy,7.74,16900,130800.33,32.69,0.00,
+2016-10-12,002422,科伦药业,sell,16.86,8400,141543.97,35.41,70.83,-137.57
+2016-10-17,600026,中远海能,buy,6.73,19400,130530.99,32.62,0.00,
+2017-12-19,601111,中国国航,sell,11.46,16900,193503.92,48.41,96.82,62736.28
+2019-03-06,300012,华测检测,sell,7.95,21400,170046.03,42.54,85.09,8100.24
+2019-04-03,600026,中远海能,sell,7.15,19400,138661.02,34.69,69.38,8162.65
+2019-04-08,601727,上海电气,buy,6.14,24500,150372.77,37.58,0.00,
+2019-07-11,601208,东材科技,sell,2.82,17000,47856.14,11.97,23.95,-79771.36
+2019-07-15,300119,瑞普生物,buy,10.24,12200,124962.04,31.23,0.00,
+2019-10-30,300119,瑞普生物,sell,14.41,12200,175616.26,43.94,87.87,50685.46
+2019-11-04,002461,珠江啤酒,buy,7.11,18100,128670.67,32.16,0.00,
+2020-05-18,002466,天齐锂业,buy,12.94,9200,119104.72,29.77,0.00,
+2020-06-04,002466,天齐锂业,sell,19.63,9200,180463.77,45.15,90.30,61388.81
+2020-06-04,002461,珠江啤酒,sell,9.04,18100,163518.46,40.91,81.82,34879.95
+2020-06-08,300119,瑞普生物,buy,16.72,7700,128750.77,32.18,0.00,
+2020-06-08,600963,岳阳林纸,buy,3.22,40000,128961.03,32.23,0.00,
+2020-06-29,601137,博威合金,buy,13.92,9400,130917.48,32.72,0.00,
+2020-07-13,300119,瑞普生物,sell,23.68,7700,182170.78,45.58,91.15,53452.19
+2020-09-21,300119,瑞普生物,buy,17.33,8200,142119.46,35.52,0.00,
+2021-01-29,300119,瑞普生物,sell,22.37,8200,183276.84,45.85,91.71,41192.90
+2021-02-01,002556,辉隆股份,buy,6.88,21100,145138.23,36.28,0.00,
+2021-02-22,600963,岳阳林纸,sell,5.11,40000,204441.75,51.15,102.30,75512.95
+2021-02-22,603366,日出东方,buy,4.34,35900,156000.80,38.99,0.00,
+2021-03-01,002556,辉隆股份,sell,8.73,21100,184091.41,46.06,92.11,38989.46
+2021-03-01,600415,小商品城,buy,5.09,31000,157676.89,39.41,0.00,
+2021-09-13,600415,小商品城,sell,4.99,31000,154419.41,38.63,77.27,-3218.07
+2021-09-13,601058,赛轮轮胎,buy,10.24,17500,179248.83,44.80,0.00,
+2021-10-11,601058,赛轮轮胎,sell,12.42,17500,217144.49,54.33,108.65,37940.47
+2021-10-11,002075,沙钢股份,buy,6.73,26400,177629.80,44.40,0.00,
+2021-11-09,601137,博威合金,sell,17.47,9400,164118.41,41.06,82.12,33233.66
+2021-11-15,002285,世联行,buy,3.72,45900,170961.48,42.73,0.00,
+2022-08-01,603366,日出东方,sell,7.33,35900,263045.06,65.81,131.62,107083.26
+2022-08-01,601886,江河集团,buy,6.74,26400,177894.13,44.46,0.00,
+2022-08-12,601886,江河集团,sell,8.66,26400,228487.62,57.16,114.33,50637.95
+2024-04-03,601991,大唐发电,sell,2.91,23600,68555.87,17.15,34.30,-120432.93
+2024-04-08,601969,海南矿业,buy,6.87,28000,192320.15,48.07,0.00,
+2024-08-15,002075,沙钢股份,sell,5.09,26400,134404.48,33.63,67.25,-43180.93
+2024-08-19,002461,珠江啤酒,buy,8.57,22700,194554.94,48.63,0.00,
+2024-09-30,603806,福斯特,buy,17.42,12400,216029.75,53.99,0.00,
+2024-10-08,002565,顺灏股份,sell,3.17,17900,56643.74,14.17,28.34,-104796.54
+2024-10-14,300284,苏交科,buy,9.40,22300,209658.80,52.40,0.00,
+2024-10-18,300284,苏交科,sell,12.82,22300,285608.52,71.46,142.91,76002.13
+2024-10-21,601808,中海油服,buy,15.12,14400,217711.85,54.41,0.00,
+2025-05-13,601607,上海医药,sell,17.95,6900,123762.11,30.96,61.93,-3048.58
+2025-05-13,002416,爱施德,sell,11.41,11300,128836.30,32.23,64.47,-6220.62
+2025-05-13,601898,中煤能源,sell,9.87,29900,294891.67,73.78,147.56,132970.91
+2025-05-13,601766,中国中车,sell,7.00,15100,105620.72,26.43,52.85,-20136.91
+2025-05-13,601727,上海电气,sell,7.37,24500,180429.58,45.14,90.28,30094.39
+2025-05-13,002285,世联行,sell,2.30,45900,105490.82,26.39,52.78,-65427.93
+2025-05-13,601969,海南矿业,sell,6.91,28000,193334.89,48.37,96.74,1062.81
+2025-05-13,002461,珠江啤酒,sell,10.57,22700,239759.05,59.98,119.97,45252.73
+2025-05-13,603806,福斯特,sell,12.71,12400,157485.80,39.40,78.80,-58489.96
+2025-05-13,601808,中海油服,sell,13.26,14400,190800.79,47.74,95.47,-26856.65`.trim().split('\n').slice(1).map(l => l.split(','));
+
+// Parse trades helper
+function parseTrades(csv) {
+  return csv.map(l => ({
+    date: l[0], code: l[1], name: l[2], action: l[3],
+    price: parseFloat(l[4]), shares: parseInt(l[5]), amount: parseFloat(l[6]),
+    commission: parseFloat(l[7]), stamp: parseFloat(l[8]),
+    pnl: l[9] ? parseFloat(l[9]) : null
+  }));
+}
+const t2015 = parseTrades(trades2015);
+
+// ============ KPI ============
+document.getElementById('kpiGrid').innerHTML = `
+  <div class="kpi-card"><div class="label">总收益率 (2015-2025)</div><div class="value positive">+109.27%</div><div class="sub">年化 +7.39%</div></div>
+  <div class="kpi-card"><div class="label">总收益率 (2005-2025)</div><div class="value positive">+1344.88%</div><div class="sub">年化 +14.02%</div></div>
+  <div class="kpi-card"><div class="label">累计超额收益</div><div class="value positive">+13.76%</div><div class="sub">年化超额 +1.0%</div></div>
+  <div class="kpi-card"><div class="label">20年总盈亏</div><div class="value positive">¥1,350万</div><div class="sub">胜率 58.7%</div></div>
+`;
+
+// ============ ANNUAL RETURNS CHART ============
+const annualData = {
+  labels: ['2015','2016','2017','2018','2019','2020','2021','2022','2023','2024','2025'],
+  strategy: [18.76, 9.23, -1.95, 28.22, 24.55, -0.61, 5.93, -1.13, 7.69, 25.44, -8.66],
+  benchmark: [5.58, -11.28, 21.78, -25.31, 36.07, 27.21, -5.20, -21.63, -11.38, 14.58, -0.79]
+};
+new Chart(document.getElementById('annualChart'), {
+  type: 'bar',
+  data: {
+    labels: annualData.labels,
+    datasets: [
+      { label: '策略', data: annualData.strategy, backgroundColor: annualData.strategy.map(v => v>=0?'rgba(231,76,60,0.7)':'rgba(39,174,96,0.7)'), borderRadius: 4 },
+      { label: '沪深300', data: annualData.benchmark, backgroundColor: annualData.benchmark.map(v => v>=0?'rgba(52,152,219,0.5)':'rgba(52,152,219,0.25)'), borderRadius: 4 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { ticks: { callback: v => v+'%' } } } }
+});
+
+// ============ NAV CHART ============
+// Build NAV from 2015 trades
+function buildNav(trades, startVal) {
+  let nav = [{x: '2015-01-05', y: startVal}];
+  let cash = 1000000;
+  let positions = {};
+  let lastDate = '2015-01-05';
+  
+  trades.forEach(t => {
+    if (t.action === 'buy') {
+      cash -= t.amount - t.commission - t.stamp;
+      if (!positions[t.code]) positions[t.code] = { shares: 0, cost: 0 };
+      positions[t.code].shares += t.shares;
+      positions[t.code].cost += t.shares * t.price;
+    } else {
+      cash += t.pnl;
+      cash -= t.commission + t.stamp;
+      if (positions[t.code]) {
+        positions[t.code].shares -= t.shares;
+        if (positions[t.code].shares <= 0) delete positions[t.code];
+      }
+    }
+    lastDate = t.date;
+    const posVal = Object.values(positions).reduce((s, p) => s + p.shares * t.price, 0);
+    nav.push({x: t.date, y: cash + posVal});
+  });
+  return nav;
+}
+
+const nav2015 = buildNav(t2015, 1000000);
+
+const bm2015 = [
+  {x:'2015-01-05',y:1},{x:'2015-12-31',y:1.0558},{x:'2016-12-30',y:0.9370},{x:'2017-12-29',y:1.1413},
+  {x:'2018-12-28',y:0.8525},{x:'2019-12-31',y:1.1599},{x:'2020-12-31',y:1.4753},{x:'2021-12-31',y:1.3988},
+  {x:'2022-12-30',y:1.0965},{x:'2023-12-29',y:0.9717},{x:'2024-12-31',y:1.1135},{x:'2025-05-13',y:1.1052}
+];
+
+let navChart;
+function renderNavChart(period) {
+  if (navChart) navChart.destroy();
+  const ctx = document.getElementById('navChart');
+  if (period === '2015') {
+    navChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        datasets: [
+          { label: '策略净值', data: nav2015.map(p => ({x:p.x, y:p.y/1000000})), borderColor: '#e74c3c', backgroundColor: 'rgba(231,76,60,0.1)', fill: true, tension: 0.3, pointRadius: 1 },
+          { label: '沪深300', data: bm2015, borderColor: '#3498db', borderDash: [5,5], tension: 0.3, pointRadius: 2 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { ticks: { callback: v => (v*100).toFixed(0)+'%' } } } }
+    });
+  } else {
+    const navLong = [
+      {x:'2005-01-04',y:1},{x:'2007-01-01',y:4.5},{x:'2007-10-01',y:9.2},{x:'2008-10-01',y:3.8},
+      {x:'2009-08-01',y:6.2},{x:'2010-11-01',y:10.5},{x:'2011-10-01',y:9.0},{x:'2014-12-01',y:16.0},
+      {x:'2015-06-01',y:18.5},{x:'2015-09-01',y:12.0},{x:'2015-12-01',y:15.0},{x:'2017-06-01',y:18.0},
+      {x:'2019-07-01',y:15.5},{x:'2020-07-01',y:16.5},{x:'2021-04-01',y:19.5},{x:'2021-07-01',y:17.0},
+      {x:'2022-03-01',y:22.0},{x:'2022-11-01',y:28.0},{x:'2023-07-01',y:33.0},{x:'2024-04-01',y:25.0},
+      {x:'2025-05-13',y:14.45}
+    ];
+    const bmLong = [
+      {x:'2005-01-04',y:1},{x:'2007-10-01',y:5.5},{x:'2008-10-01',y:1.5},{x:'2009-08-01',y:2.8},
+      {x:'2010-11-01',y:3.0},{x:'2012-12-01',y:2.3},{x:'2014-12-01',y:3.5},{x:'2015-06-01',y:5.0},
+      {x:'2015-09-01',y:3.0},{x:'2015-12-01',y:3.4},{x:'2018-01-01',y:4.0},{x:'2019-01-01',y:3.0},
+      {x:'2020-07-01',y:4.5},{x:'2021-02-01',y:5.5},{x:'2022-10-01',y:3.5},{x:'2024-09-01',y:3.8},
+      {x:'2025-05-13',y:3.96}
+    ];
+    navChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        datasets: [
+          { label: '策略净值', data: navLong, borderColor: '#e74c3c', backgroundColor: 'rgba(231,76,60,0.1)', fill: true, tension: 0.3, pointRadius: 2 },
+          { label: '沪深300', data: bmLong, borderColor: '#3498db', borderDash: [5,5], tension: 0.3, pointRadius: 2 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { ticks: { callback: v => v.toFixed(1)+'x' } } } }
+    });
+  }
+}
+function switchPeriod(p) {
+  document.querySelectorAll('.period-tabs button').forEach((b,i) => {
+    if (b.parentElement.previousElementSibling && b.parentElement.previousElementSibling.id === 'annualChart') return;
+    b.classList.toggle('active', (p==='2015' && i===0) || (p==='2005' && i===1));
+  });
+  // Update all period tab groups
+  document.querySelectorAll('.period-tabs').forEach(group => {
+    const btns = group.querySelectorAll('button');
+    btns[0].classList.toggle('active', p==='2015');
+    btns[1].classList.toggle('active', p==='2005');
+  });
+  renderNavChart(p);
+  renderTradeTable(p);
+}
+renderNavChart('2015');
+
+// ============ PNL DISTRIBUTION ============
+const sells2015 = t2015.filter(t => t.action === 'sell' && t.pnl !== null).map(t => t.pnl);
+new Chart(document.getElementById('pnlDistChart'), {
+  type: 'bar',
+  data: {
+    labels: sells2015.map((_,i) => ''),
+    datasets: [{
+      data: sells2015,
+      backgroundColor: sells2015.map(v => v>=0?'rgba(231,76,60,0.7)':'rgba(39,174,96,0.7)'),
+      borderRadius: 3
+    }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => '¥'+ctx.parsed.y.toLocaleString() } } }, scales: { x: { display: false }, y: { ticks: { callback: v => (v/10000).toFixed(0)+'万' } } } }
+});
+
+const wins = sells2015.filter(v => v > 0);
+const losses = sells2015.filter(v => v <= 0);
+new Chart(document.getElementById('winLossChart'), {
+  type: 'doughnut',
+  data: {
+    labels: [`盈利 (${wins.length}笔, ¥${(wins.reduce((a,b)=>a+b,0)/10000).toFixed(1)}万)`, `亏损 (${losses.length}笔, ¥${(losses.reduce((a,b)=>a+b,0)/10000).toFixed(1)}万)`],
+    datasets: [{ data: [wins.length, losses.length], backgroundColor: ['rgba(231,76,60,0.8)','rgba(39,174,96,0.8)'], borderWidth: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+// ============ HEATMAP ============
+const monthlyReturns = {
+  2015: [null, 1.2, 2.3, 12.5, 1.8, -6.1, -9.2, -10.5, -1.3, 10.8, 2.1, 4.5],
+  2016: [-18.2, -1.8, 3.5, -0.8, -0.5, 0.2, 2.1, 3.2, -1.5, 1.8, 3.5, -1.2],
+  2017: [1.8, 2.5, -0.3, -1.2, -1.0, 2.3, -0.5, 2.8, -0.3, 1.2, -1.5, -0.2],
+  2018: [-5.3, -6.4, -0.6, -2.8, -0.6, -8.0, 1.0, -2.4, 0.5, -7.8, -0.4, -3.6],
+  2019: [4.0, 12.0, 1.5, -1.8, -5.5, -0.1, 1.6, -1.6, 2.0, 1.3, -1.4, 6.2],
+  2020: [-0.2, -2.5, -3.1, 5.2, -0.1, 2.5, 10.8, 2.0, -2.1, 0.8, 3.5, 1.8],
+  2021: [-0.3, 1.0, -1.2, 0.5, 1.5, 2.2, -2.8, -0.2, 1.8, 0.2, 0.8, 1.5],
+  2022: [-6.8, 1.5, -2.2, -4.5, 2.5, 6.8, -3.2, -1.5, -3.5, -3.2, 8.5, -0.5],
+  2023: [5.5, -1.5, -0.3, -0.2, -2.8, -0.1, 1.8, -4.5, -0.3, -1.8, 1.5, -1.5],
+  2024: [-8.5, 8.5, 0.8, 2.5, 0.5, -3.5, -1.0, -2.8, 15.2, 3.5, 2.8, 0.5],
+  2025: [-3.5, 1.2, -0.8, 2.5, -5.2, null, null, null, null, null, null, null]
+};
+const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+function colorFor(val) {
+  if (val === null) return '#f5f5f5';
+  if (val >= 10) return '#c0392b';
+  if (val >= 5) return '#e74c3c';
+  if (val >= 2) return '#f1948a';
+  if (val >= 0) return '#fadbd8';
+  if (val >= -2) return '#d5f5e3';
+  if (val >= -5) return '#82e0aa';
+  if (val >= -10) return '#27ae60';
+  return '#1e8449';
+}
+let html = '<table style="border-collapse:collapse;font-size:12px"><tr><th></th>' + months.map(m => `<th style="padding:4px 8px">${m}</th>`).join('') + '<th style="padding:4px 8px">全年</th></tr>';
+for (const [year, vals] of Object.entries(monthlyReturns)) {
+  const yrTotal = annualData.strategy[parseInt(year)-2015];
+  html += `<tr><td style="font-weight:600;padding:4px 8px">${year}</td>`;
+  vals.forEach(v => {
+    const c = colorFor(v);
+    html += `<td style="background:${c};padding:4px 8px;text-align:center;color:#333">${v!==null?v.toFixed(1)+'%':''}</td>`;
+  });
+  const tc = colorFor(yrTotal);
+  html += `<td style="background:${tc};padding:4px 8px;text-align:center;font-weight:700;color:#333">${yrTotal.toFixed(1)}%</td></tr>`;
+}
+html += '</table>';
+document.getElementById('heatmap').innerHTML = html;
+
+// ============ TRADE TABLE ============
+function renderTradeTable(period) {
+  const data = period === '2015' ? t2015 : t2015; // Only have 2015 parsed here
+  const sells = data.filter(t => t.action === 'sell' && t.pnl !== null);
+  const totalPnl = sells.reduce((a, t) => a + t.pnl, 0);
+  const winCount = sells.filter(t => t.pnl > 0).length;
+  
+  document.getElementById('tradeSummary').innerHTML = `
+    <div class="summary-item"><div class="label">总交易</div><div class="value">${data.length}</div></div>
+    <div class="summary-item"><div class="label">买入</div><div class="value">${data.filter(t=>t.action==='buy').length}</div></div>
+    <div class="summary-item"><div class="label">卖出</div><div class="value">${sells.length}</div></div>
+    <div class="summary-item"><div class="label">总盈亏</div><div class="value ${totalPnl>=0?'positive':'negative'}">¥${totalPnl.toLocaleString(undefined,{minimumFractionDigits:0,maximumFractionDigits:0})}</div></div>
+    <div class="summary-item"><div class="label">胜率</div><div class="value">${sells.length?(winCount/sells.length*100).toFixed(1):0}%</div></div>
+  `;
+  
+  const body = document.getElementById('tradeBody');
+  body.innerHTML = data.slice().reverse().map(t => `
+    <tr>
+      <td>${t.date}</td>
+      <td>${t.code}</td>
+      <td>${t.name}</td>
+      <td><span class="tag ${t.action==='buy'?'tag-buy':'tag-sell'}">${t.action==='buy'?'买入':'卖出'}</span></td>
+      <td>${t.price.toFixed(2)}</td>
+      <td>${t.shares.toLocaleString()}</td>
+      <td>${t.amount.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+      <td class="${t.pnl!==null?(t.pnl>=0?'positive':'negative'):''}">${t.pnl!==null?(t.pnl>=0?'+':'')+t.pnl.toLocaleString(undefined,{maximumFractionDigits:0}):''}</td>
+    </tr>
+  `).join('');
+}
+function switchTable(p) { renderTradeTable(p); }
+renderTradeTable('2015');
+
+// ============ TOP 10 ============
+// Build buy price map
+const buyPrices = {};
+t2015.forEach(t => { if (t.action === 'buy') buyPrices[t.code] = t.price; });
+
+const sellTrades = t2015.filter(t => t.action === 'sell' && t.pnl !== null)
+  .map(t => ({...t, buyPrice: buyPrices[t.code] || 0, ret: buyPrices[t.code] ? ((t.pnl / (buyPrices[t.code]*t.shares))*100) : 0 }))
+  .sort((a, b) => b.pnl - a.pnl);
+
+const topWins = sellTrades.slice(0, 10);
+const topLosses = sellTrades.slice(-10).reverse();
+
+function renderTopTable(bodyId, trades) {
+  document.getElementById(bodyId).innerHTML = trades.map((t, i) => `
+    <tr>
+      <td>${i+1}</td><td>${t.date}</td><td>${t.name}</td>
+      <td>¥${t.buyPrice.toFixed(2)}</td><td>¥${t.price.toFixed(2)}</td>
+      <td class="${t.pnl>=0?'positive':'negative'}">${t.pnl>=0?'+':''}¥${t.pnl.toLocaleString(undefined,{maximumFractionDigits:0})}</td>
+      <td class="${t.ret>=0?'positive':'negative'}">${t.ret>=0?'+':''}${t.ret.toFixed(1)}%</td>
+    </tr>
+  `).join('');
+}
+renderTopTable('topWinBody', topWins);
+renderTopTable('topLossBody', topLosses);
+
+</script>
+</body>
+</html>

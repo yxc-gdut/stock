@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>热门股动量策略 Hot Momentum</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d28;
+    --surface2: #222639;
+    --border: #2e3348;
+    --text: #e4e6f0;
+    --text2: #8b90a5;
+    --accent: #6c5ce7;
+    --accent2: #a29bfe;
+    --green: #00cec9;
+    --red: #ff6b6b;
+    --orange: #ffa502;
+    --blue: #74b9ff;
+    --pink: #fd79a8;
+    --gradient: linear-gradient(135deg, #6c5ce7 0%, #a29bfe 50%, #74b9ff 100%);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    padding: 2rem;
+  }
+  .container { max-width: 960px; margin: 0 auto; }
+
+  /* Hero */
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3rem;
+    margin-bottom: 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: var(--gradient);
+  }
+  .hero h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    background: var(--gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.5rem;
+  }
+  .hero .tagline {
+    color: var(--text2);
+    font-size: 1.1rem;
+    margin-bottom: 1.5rem;
+  }
+  .hero .tagline em { color: var(--accent2); font-style: normal; font-weight: 600; }
+
+  /* Meta table */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+  }
+  .meta-item {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+  }
+  .meta-item .label { font-size: 0.8rem; color: var(--text2); margin-bottom: 0.3rem; }
+  .meta-item .value { font-size: 1rem; font-weight: 600; }
+
+  /* Section */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+  }
+  .section h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .section h2 .icon { font-size: 1.2rem; }
+
+  /* Formula card */
+  .formula-card {
+    background: var(--surface2);
+    border-left: 4px solid var(--accent);
+    border-radius: 0 12px 12px 0;
+    padding: 1.5rem 2rem;
+    margin-bottom: 1.5rem;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 1.05rem;
+    color: var(--accent2);
+    letter-spacing: 0.5px;
+  }
+  .formula-card .note {
+    font-family: inherit;
+    color: var(--text2);
+    font-size: 0.9rem;
+    margin-top: 0.8rem;
+  }
+
+  /* Factor cards */
+  .factor-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .factor-card {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 1.2rem;
+    text-align: center;
+  }
+  .factor-card .fname { font-weight: 700; font-size: 1rem; margin-bottom: 0.5rem; }
+  .factor-card .fweight { font-size: 1.8rem; font-weight: 800; margin-bottom: 0.3rem; }
+  .factor-card .fdesc { font-size: 0.85rem; color: var(--text2); }
+  .factor-card:nth-child(1) .fweight { color: var(--accent2); }
+  .factor-card:nth-child(2) .fweight { color: var(--blue); }
+  .factor-card:nth-child(3) .fweight { color: var(--green); }
+
+  /* Factor table */
+  .styled-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1.5rem;
+  }
+  .styled-table thead th {
+    background: var(--surface2);
+    padding: 0.8rem 1rem;
+    text-align: left;
+    font-size: 0.85rem;
+    color: var(--text2);
+    font-weight: 600;
+    border-bottom: 2px solid var(--border);
+  }
+  .styled-table tbody td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+  }
+  .styled-table tbody tr:hover { background: var(--surface2); }
+  .styled-table .highlight { color: var(--accent2); font-weight: 700; }
+
+  /* KPI cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .kpi {
+    background: var(--surface2);
+    border-radius: 14px;
+    padding: 1.3rem;
+    text-align: center;
+  }
+  .kpi .kpi-value { font-size: 1.6rem; font-weight: 800; }
+  .kpi .kpi-label { font-size: 0.8rem; color: var(--text2); margin-top: 0.3rem; }
+  .kpi.green .kpi-value { color: var(--green); }
+  .kpi.red .kpi-value { color: var(--red); }
+  .kpi.blue .kpi-value { color: var(--blue); }
+  .kpi.accent .kpi-value { color: var(--accent2); }
+
+  /* Yearly bar chart */
+  .yearly-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 180px;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 0.5rem;
+  }
+  .yearly-bar {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    position: relative;
+  }
+  .bar {
+    width: 80%;
+    min-width: 20px;
+    border-radius: 4px 4px 0 0;
+    position: relative;
+    transition: all 0.3s;
+  }
+  .bar:hover { opacity: 0.8; filter: brightness(1.2); }
+  .bar.positive { background: linear-gradient(to top, #00cec9, #00b894); }
+  .bar.negative { background: linear-gradient(to top, #ff6b6b, #e17055); }
+  .bar.hot { background: linear-gradient(to top, #6c5ce7, #fd79a8); }
+  .bar-label { font-size: 0.7rem; color: var(--text2); margin-top: 4px; }
+  .bar-value {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.65rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Compare */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+  .compare-card {
+    background: var(--surface2);
+    border-radius: 14px;
+    padding: 1.5rem;
+    text-align: center;
+    border: 2px solid transparent;
+  }
+  .compare-card.best {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, rgba(108,92,231,0.15), rgba(162,155,254,0.1));
+  }
+  .compare-card .cc-title { font-size: 0.85rem; color: var(--text2); margin-bottom: 0.8rem; }
+  .compare-card .cc-return { font-size: 1.8rem; font-weight: 800; color: var(--green); }
+  .compare-card .cc-detail { font-size: 0.85rem; color: var(--text2); margin-top: 0.5rem; line-height: 1.8; }
+  .best-badge {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-bottom: 0.5rem;
+  }
+
+  /* Pros & Cons */
+  .pro-con-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+  .pro-con {
+    border-radius: 14px;
+    padding: 1.5rem;
+  }
+  .pro-con.pros { background: rgba(0,206,201,0.08); border: 1px solid rgba(0,206,201,0.2); }
+  .pro-con.cons { background: rgba(255,107,107,0.08); border: 1px solid rgba(255,107,107,0.2); }
+  .pro-con h3 { font-size: 1.05rem; margin-bottom: 1rem; }
+  .pro-con.pros h3 { color: var(--green); }
+  .pro-con.cons h3 { color: var(--red); }
+  .pro-con ul { list-style: none; }
+  .pro-con li { padding: 0.5rem 0; font-size: 0.9rem; line-height: 1.6; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .pro-con li:last-child { border-bottom: none; }
+  .pro-con.pros li::before { content: '✅ '; }
+  .pro-con.cons li::before { content: '❌ '; }
+
+  /* Improve */
+  .improve-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+  .improve-item {
+    background: var(--surface2);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    display: flex;
+    gap: 0.8rem;
+    align-items: flex-start;
+  }
+  .improve-item .num {
+    background: var(--accent);
+    color: #fff;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .improve-item .desc { font-size: 0.88rem; line-height: 1.5; }
+
+  /* Code block */
+  .code-block {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 1.5rem;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.88rem;
+    overflow-x: auto;
+    line-height: 1.8;
+    color: var(--text2);
+  }
+  .code-block .kw { color: var(--pink); }
+  .code-block .str { color: var(--green); }
+  .code-block .num { color: var(--orange); }
+  .code-block .cmt { color: #555; font-style: italic; }
+
+  /* Rule flow */
+  .rule-flow {
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+  .rule-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .rule-step:last-child { border-bottom: none; }
+  .rule-step .step-num {
+    background: var(--accent);
+    color: #fff;
+    min-width: 26px; height: 26px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .rule-step .step-text { font-size: 0.92rem; line-height: 1.6; }
+  .rule-step .step-text strong { color: var(--accent2); }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 2rem 0;
+    color: var(--text2);
+    font-size: 0.85rem;
+  }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    body { padding: 1rem; }
+    .hero { padding: 1.5rem; }
+    .hero h1 { font-size: 1.6rem; }
+    .factor-grid, .compare-grid, .pro-con-grid { grid-template-columns: 1fr; }
+    .improve-list { grid-template-columns: 1fr; }
+    .meta-grid { grid-template-columns: 1fr 1fr; }
+    .yearly-bars { height: 140px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>🔥 热门股动量策略 Hot Momentum</h1>
+    <div class="tagline"><em>量价共振，追热避冷</em> — 只买全A股最热门的股票，不热门了就卖掉</div>
+    <div class="meta-grid">
+      <div class="meta-item"><div class="label">策略类型</div><div class="value">动量 / 趋势跟踪</div></div>
+      <div class="meta-item"><div class="label">选股范围</div><div class="value">全A股 ~5500 只</div></div>
+      <div class="meta-item"><div class="label">再平衡频率</div><div class="value">月度（月末）</div></div>
+      <div class="meta-item"><div class="label">基准</div><div class="value">沪深300 (000300)</div></div>
+      <div class="meta-item"><div class="label">回测区间</div><div class="value">2010-01 → 2026-06</div></div>
+      <div class="meta-item"><div class="label">初始资金</div><div class="value">¥1,000,000</div></div>
+    </div>
+  </div>
+
+  <!-- Core Logic -->
+  <div class="section">
+    <h2><span class="icon">📐</span> 核心逻辑</h2>
+    <div class="formula-card">
+      热度 = 0.4 × <span style="color:var(--accent2)">过去60日涨幅</span> + 0.3 × <span style="color:var(--blue)">过去20日涨幅</span> + 0.3 × <span style="color:var(--green)">量能比</span>
+      <div class="note">量能比 = 近20日均量 / 近120日均量（衡量资金关注度，放量 = 人气聚集）</div>
+    </div>
+
+    <div class="factor-grid">
+      <div class="factor-card">
+        <div class="fname">中期涨幅</div>
+        <div class="fweight">40%</div>
+        <div class="fdesc">60日回溯<br>捕捉主升浪趋势</div>
+      </div>
+      <div class="factor-card">
+        <div class="fname">短期涨幅</div>
+        <div class="fweight">30%</div>
+        <div class="fdesc">20日回溯<br>捕捉加速信号</div>
+      </div>
+      <div class="factor-card">
+        <div class="fname">量能比</div>
+        <div class="fweight">30%</div>
+        <div class="fdesc">20日/120日<br>衡量资金活跃度</div>
+      </div>
+    </div>
+
+    <h3 style="margin-bottom:0.8rem; color:var(--text2); font-size:0.95rem;">为什么选这三个因子？</h3>
+    <ul style="padding-left:1.2rem; color:var(--text2); font-size:0.92rem; line-height:2;">
+      <li>纯价格动量只看涨幅，容易追到缩量阴跌的「伪强」</li>
+      <li>加入量能比后，只有<em style="color:var(--accent2)">「涨得好 + 资金活跃」</em>的股票才被判定为真正热门</li>
+      <li>短期 + 中期双涨幅捕捉的是<em style="color:var(--accent2)">趋势加速期</em>，而非已经见顶回落的</li>
+    </ul>
+  </div>
+
+  <!-- Rules -->
+  <div class="section">
+    <h2><span class="icon">⚙️</span> 交易规则</h2>
+    <div class="rule-flow">
+      <div class="rule-step"><span class="step-num">1</span><span class="step-text">对所有股票计算<strong>热度评分</strong></span></div>
+      <div class="rule-step"><span class="step-num">2</span><span class="step-text">剔除上市不满 <strong>250 个交易日</strong>的次新股</span></div>
+      <div class="rule-step"><span class="step-num">3</span><span class="step-text">按热度降序排名，选出 <strong>TOP N</strong> 作为下月持仓</span></div>
+      <div class="rule-step"><span class="step-num">4</span><span class="step-text"><strong>继续持有</strong>：上月持有 + 本月仍在 TOP N × sell_buffer 内</span></div>
+      <div class="rule-step"><span class="step-num">5</span><span class="step-text"><strong>全部卖出</strong>：上月持有 + 本月跌出 TOP N × sell_buffer</span></div>
+      <div class="rule-step"><span class="step-num">6</span><span class="step-text"><strong>等权买入</strong>：上月未持有 + 本月新进 TOP N → 各 1/N</span></div>
+    </div>
+    <div style="margin-top:1rem; padding:1rem; background:var(--surface2); border-radius:10px; font-size:0.85rem; color:var(--text2); line-height:1.8;">
+      <strong style="color:var(--text)">交易约束</strong>：T+1 · 涨停不买(≥9.5%) · 跌停不卖(≤-9.5%) · 滑点0.1% · 佣金万2.5 · 印花税卖出千一
+    </div>
+  </div>
+
+  <!-- Parameters -->
+  <div class="section">
+    <h2><span class="icon">🎛️</span> 默认参数</h2>
+    <div class="code-block">
+<span class="kw">STRATEGY_PARAMS</span> = {
+    <span class="str">"top_n"</span>:              <span class="num">15</span>,     <span class="cmt"># 持仓数量</span>
+    <span class="str">"lookback_long"</span>:      <span class="num">60</span>,     <span class="cmt"># 中期动量回溯天数</span>
+    <span class="str">"lookback_short"</span>:     <span class="num">20</span>,     <span class="cmt"># 短期动量回溯天数</span>
+    <span class="str">"volume_lookback_short"</span>: <span class="num">20</span>,   <span class="cmt"># 短期量能窗口</span>
+    <span class="str">"volume_lookback_long"</span>:  <span class="num">120</span>,   <span class="cmt"># 长期量能窗口</span>
+    <span class="str">"w_long"</span>:             <span class="num">0.4</span>,    <span class="cmt"># 中期涨幅权重</span>
+    <span class="str">"w_short"</span>:            <span class="num">0.3</span>,    <span class="cmt"># 短期涨幅权重</span>
+    <span class="str">"w_volume"</span>:           <span class="num">0.3</span>,    <span class="cmt"># 量能权重</span>
+    <span class="str">"sell_buffer"</span>:       <span class="num">2.0</span>,    <span class="cmt"># 卖出缓冲区倍数（推荐）</span>
+    <span class="str">"min_listed_days"</span>:    <span class="num">250</span>,    <span class="cmt"># 最少上市交易日数</span>
+}
+    </div>
+
+    <div style="margin-top:1.5rem;">
+      <h3 style="font-size:1rem; margin-bottom:0.8rem;">参数敏感性</h3>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+        <div style="background:var(--surface2); border-radius:10px; padding:1rem;">
+          <div style="font-size:0.85rem; color:var(--text2); margin-bottom:0.5rem;">sell_buffer</div>
+          <table class="styled-table" style="margin:0;">
+            <tr><td><strong>2.0</strong></td><td>低频（~270笔/16年）</td><td style="color:var(--green)">更稳，夏普更高 ✅</td></tr>
+            <tr><td><strong>1.0</strong></td><td>高频（~1800笔/16年）</td><td style="color:var(--red)">换手多，摩擦大</td></tr>
+          </table>
+        </div>
+        <div style="background:var(--surface2); border-radius:10px; padding:1rem;">
+          <div style="font-size:0.85rem; color:var(--text2); margin-bottom:0.5rem;">top_n</div>
+          <table class="styled-table" style="margin:0;">
+            <tr><td><strong>15</strong></td><td>年化 14.60%</td><td style="color:var(--green)">夏普 0.49 ✅</td></tr>
+            <tr><td><strong>10</strong></td><td>年化 8.17%</td><td style="color:var(--red)">夏普 0.35</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="section">
+    <h2><span class="icon">📊</span> 回测结果 <span style="font-size:0.85rem; color:var(--text2); font-weight:400;">— sell_buffer=2.0, TOP15（最优配置）</span></h2>
+
+    <div class="kpi-grid">
+      <div class="kpi accent"><div class="kpi-value">+786.1%</div><div class="kpi-label">总收益率</div></div>
+      <div class="kpi green"><div class="kpi-value">14.24%</div><div class="kpi-label">年化收益</div></div>
+      <div class="kpi red"><div class="kpi-value">-44.56%</div><div class="kpi-label">最大回撤</div></div>
+      <div class="kpi blue"><div class="kpi-value">0.50</div><div class="kpi-label">夏普比率</div></div>
+      <div class="kpi accent"><div class="kpi-value">52.6%</div><div class="kpi-label">胜率</div></div>
+      <div class="kpi"><div class="kpi-value">273</div><div class="kpi-label">总交易笔数</div></div>
+    </div>
+
+    <h3 style="font-size:1rem; margin-bottom:1rem;">年度收益</h3>
+    <div class="yearly-bars">
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--red)">-25.4%</div><div class="bar negative" style="height:42%"></div><div class="bar-label">2011</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--green)">+14.5%</div><div class="bar positive" style="height:24%"></div><div class="bar-label">2012</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--red)">-7.3%</div><div class="bar negative" style="height:12%"></div><div class="bar-label">2013</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--pink)">+54.7%</div><div class="bar hot" style="height:91%"></div><div class="bar-label">2014 🔥</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--green)">+6.8%</div><div class="bar positive" style="height:11%"></div><div class="bar-label">2015</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--red)">-10.2%</div><div class="bar negative" style="height:17%"></div><div class="bar-label">2016</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--pink)">+30.7%</div><div class="bar hot" style="height:51%"></div><div class="bar-label">2017 🔥</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--red)">-9.8%</div><div class="bar negative" style="height:16%"></div><div class="bar-label">2018</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--pink)">+59.1%</div><div class="bar hot" style="height:99%"></div><div class="bar-label">2019 🔥</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--green)">+5.7%</div><div class="bar positive" style="height:10%"></div><div class="bar-label">2020</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--green)">+18.4%</div><div class="bar positive" style="height:31%"></div><div class="bar-label">2021</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--red)">-32.4%</div><div class="bar negative" style="height:54%"></div><div class="bar-label">2022</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--pink)">+79.4%</div><div class="bar hot" style="height:100%"></div><div class="bar-label">2023 🔥</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--green)">+23.0%</div><div class="bar positive" style="height:38%"></div><div class="bar-label">2024</div></div>
+      <div class="yearly-bar"><div class="bar-value" style="color:var(--green)">+5.6%</div><div class="bar positive" style="height:9%"></div><div class="bar-label">2025</div></div>
+    </div>
+
+    <h3 style="font-size:1rem; margin:1.5rem 0 1rem;">配置对比</h3>
+    <div class="compare-grid">
+      <div class="compare-card best">
+        <div class="best-badge">⭐ 推荐</div>
+        <div class="cc-title">sb=2.0 / TOP15</div>
+        <div class="cc-return">+786%</div>
+        <div class="cc-detail">
+          年化 14.24% · 夏普 0.50<br>
+          回撤 -44.6% · 胜率 52.6%<br>
+          <span style="color:var(--green)">交易仅 273 笔</span>
+        </div>
+      </div>
+      <div class="compare-card">
+        <div class="cc-title">sb=1.0 / TOP15</div>
+        <div class="cc-return" style="font-size:1.5rem">+833%</div>
+        <div class="cc-detail">
+          年化 14.60% · 夏普 0.49<br>
+          回撤 -45.2% · 胜率 42.8%<br>
+          <span style="color:var(--orange)">交易 887 笔（摩擦大）</span>
+        </div>
+      </div>
+      <div class="compare-card">
+        <div class="cc-title">sb=1.0 / TOP10</div>
+        <div class="cc-return" style="font-size:1.5rem; color:var(--text2)">+262%</div>
+        <div class="cc-detail">
+          年化 8.17% · 夏普 0.35<br>
+          回撤 -60.9% · 胜率 42.3%<br>
+          <span style="color:var(--red)">集中持仓风险大</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pros & Cons -->
+  <div class="section">
+    <h2><span class="icon">⚖️</span> 策略评估</h2>
+    <div class="pro-con-grid">
+      <div class="pro-con pros">
+        <h3>✅ 优势</h3>
+        <ul>
+          <li><strong>牛市爆发力强</strong> — 2014/2019/2023 年均获得 50%+ 收益</li>
+          <li><strong>逻辑简洁透明</strong> — 量价共振直觉易懂，不依赖复杂模型</li>
+          <li><strong>全市场选股</strong> — 不限于指数成分，能捕捉热点轮动</li>
+          <li><strong>自动化程度高</strong> — 月度再平衡，操作频率低</li>
+        </ul>
+      </div>
+      <div class="pro-con cons">
+        <h3>❌ 不足</h3>
+        <ul>
+          <li><strong>熊市无防护</strong> — 无趋势过滤，2022 年单年 -32%</li>
+          <li><strong>回撤过深</strong> — -44% 到 -61%，账户可能腰斩</li>
+          <li><strong>追泡沫股</strong> — 基本面极差但短期暴涨的也会被选入</li>
+          <li><strong>夏普偏低</strong> — 承担 1 单位风险仅换来 0.35~0.50 收益</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Improve -->
+  <div class="section">
+    <h2><span class="icon">🚀</span> 优化方向</h2>
+    <div class="improve-list">
+      <div class="improve-item"><span class="num">1</span><span class="desc"><strong>趋势过滤器</strong> — 沪深300站上120日线才允许买入，大盘走弱时空仓</span></div>
+      <div class="improve-item"><span class="num">2</span><span class="desc"><strong>止损机制</strong> — 单票跌幅超20%强制清仓，或组合回撤超15%减半仓</span></div>
+      <div class="improve-item"><span class="num">3</span><span class="desc"><strong>基本面初筛</strong> — 剔除亏损股（EPS&lt;0）或 PE&gt;100 的泡沫标的</span></div>
+      <div class="improve-item"><span class="num">4</span><span class="desc"><strong>动量周期调整</strong> — 60/20日偏短，可尝试 120/60日更稳的中期动量</span></div>
+      <div class="improve-item"><span class="num">5</span><span class="desc"><strong>波动率调整</strong> — 高波动标的降权，低波动标的加权</span></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    创建于 2026-06-10 · 回测数据截至 2026-06-10
+  </div>
+
+</div>
+</body>
+</html>

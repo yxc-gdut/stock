@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A股量化回测系统框架</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0d1117;color:#c9d1d9;line-height:1.6}
+a{color:#58a6ff;text-decoration:none}
+.hdr{background:linear-gradient(135deg,#161b22 0%,#0d1117 100%);padding:32px 40px;border-bottom:1px solid #30363d;position:relative;overflow:hidden}
+.hdr::before{content:'';position:absolute;top:-50%;right:-20%;width:400px;height:400px;background:radial-gradient(circle,rgba(88,166,255,0.06),transparent 70%);pointer-events:none}
+.hdr h1{font-size:28px;color:#f0f6fc;font-weight:700}
+.hdr .sub{color:#8b949e;font-size:14px;margin-top:6px}
+.hdr .tag{display:inline-block;padding:2px 10px;background:#1f6feb22;color:#58a6ff;border-radius:20px;font-size:11px;margin-top:10px}
+
+.wrap{max-width:1400px;margin:0 auto;padding:20px 24px 60px}
+
+/* 架构流程 */
+.arch{display:flex;align-items:center;justify-content:center;gap:0;margin:28px 0;flex-wrap:wrap}
+.arch-node{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:16px 20px;text-align:center;min-width:160px;position:relative}
+.arch-node .icon{font-size:28px;margin-bottom:4px}
+.arch-node .label{font-size:13px;font-weight:600;color:#e6edf3}
+.arch-node .desc{font-size:11px;color:#8b949e;margin-top:2px}
+.arch-node.highlight{border-color:#1f6feb;background:#161b22}
+.arch-arrow{color:#30363d;font-size:24px;padding:0 6px;flex-shrink:0}
+
+/* 数据卡片 */
+.section{margin:32px 0}
+.section h2{font-size:18px;color:#e6edf3;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.section h2::before{content:'';width:4px;height:20px;background:#1f6feb;border-radius:2px;display:inline-block}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:16px 18px;transition:border-color .2s}
+.card:hover{border-color:#484f58}
+.card .icon{font-size:22px}
+.card .label{font-size:11px;color:#8b949e;letter-spacing:.3px;margin-top:6px}
+.card .val{font-size:24px;font-weight:700;margin-top:2px}
+.card .detail{font-size:11px;color:#6e7681;margin-top:4px}
+.g{color:#3fb950}.r{color:#f85149}.y{color:#d29922}.b{color:#58a6ff}.p{color:#bc8cff}
+
+/* 数据表 */
+.tbl-wrap{overflow-x:auto;border:1px solid #30363d;border-radius:10px;background:#161b22}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#21262d;color:#8b949e;font-weight:600;padding:10px 12px;text-align:left;white-space:nowrap;position:sticky;top:0;z-index:1}
+td{padding:7px 12px;border-top:1px solid #21262d;white-space:nowrap}
+tr:hover td{background:#1c2128}
+
+/* 流程图 */
+.flow{display:flex;flex-direction:column;gap:2px;margin:20px 0}
+.flow-row{display:flex;align-items:center;gap:12px}
+.flow-step{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px 16px;font-size:12px;min-width:200px}
+.flow-step .s-label{color:#58a6ff;font-weight:600;font-size:11px}
+.flow-step .s-desc{color:#8b949e;margin-top:2px}
+.flow-step.active{border-color:#1f6feb;background:#0d1117}
+.flow-arrow-v{color:#30363d;font-size:16px;padding-left:100px}
+
+/* 策略规则 */
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rule{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:16px}
+.rule h4{color:#e6edf3;font-size:13px;margin-bottom:8px}
+.rule ul{list-style:none;padding:0}
+.rule li{font-size:12px;color:#8b949e;padding:3px 0;padding-left:14px;position:relative}
+.rule li::before{content:'•';position:absolute;left:0;color:#58a6ff;font-weight:700}
+.rule li strong{color:#c9d1d9}
+
+.ft{text-align:center;color:#484f58;font-size:11px;padding:32px;border-top:1px solid #21262d;margin-top:40px}
+</style></head><body>
+
+<div class="hdr">
+  <h1>🦴 A股量化回测系统</h1>
+  <div class="sub">价值轮动策略 v3 · 全量历史数据驱动 · 2010~2025</div>
+  <div class="tag">Python · Pandas · NumPy · AkShare · Parquet</div>
+</div>
+
+<div class="wrap">
+
+<!-- 架构总览 -->
+<div class="section">
+  <h2>🏗️ 系统架构</h2>
+  <div class="arch">
+    <div class="arch-node highlight">
+      <div class="icon">📥</div>
+      <div class="label">数据层</div>
+      <div class="desc">日K线 / 财务 / 分红<br>Parquet 存储</div>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <div class="icon">🔍</div>
+      <div class="label">筛选层</div>
+      <div class="desc">好公司 + 估值分位<br>+ 股息率过滤</div>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <div class="icon">⚙️</div>
+      <div class="label">回测引擎</div>
+      <div class="desc">月度调仓 / 止损<br>行业分散 / 等权</div>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <div class="icon">📊</div>
+      <div class="label">输出层</div>
+      <div class="desc">净值曲线 / 交易记录<br>绩效指标 / HTML报告</div>
+    </div>
+  </div>
+</div>
+
+<!-- 数据资产 -->
+<div class="section">
+  <h2>💾 数据资产</h2>
+  <div class="cards">
+
+    <div class="card">
+      <div class="icon">📈</div>
+      <div class="label">日K线数据</div>
+      <div class="val b">5,130 <span style="font-size:14px;color:#8b949e">只</span></div>
+      <div class="detail">前复权 · 含开高低收量<br>最早 1991-01-29（万科A）<br>最新 2026-05-13</div>
+    </div>
+
+    <div class="card">
+      <div class="icon">📋</div>
+      <div class="label">财务数据 (EPS/BPS)</div>
+      <div class="val b">174,321 <span style="font-size:14px;color:#8b949e">条</span></div>
+      <div class="detail">覆盖 5,517 只 · 1988~2026<br>EPS有效 91.8% · BPS有效 61.1%<br>来源: 东方财富 stock_financial_abstract</div>
+    </div>
+
+    <div class="card">
+      <div class="icon">💰</div>
+      <div class="label">分红数据</div>
+      <div class="val b">40,152 <span style="font-size:14px;color:#8b949e">条</span></div>
+      <div class="detail">覆盖 5,220 只 · 2008~2024<br>股息率 NaN 2.9%（1,163条）<br>含送转股/现金分红比例</div>
+    </div>
+
+    <div class="card">
+      <div class="icon">🏭</div>
+      <div class="label">行业分类</div>
+      <div class="val b">11,673 <span style="font-size:14px;color:#8b949e">只</span></div>
+      <div class="detail">128 个行业分类<br>用于行业分散约束</div>
+    </div>
+
+    <div class="card">
+      <div class="icon">📊</div>
+      <div class="label">基准指数</div>
+      <div class="val b">沪深300</div>
+      <div class="detail">2002-01-04 ~ 2026-05-12<br>5,904 个交易日</div>
+    </div>
+
+    <div class="card">
+      <div class="icon">🏷️</div>
+      <div class="label">股票名称</div>
+      <div class="val b">5,247 <span style="font-size:14px;color:#8b949e">只</span></div>
+      <div class="detail">代码↔名称映射</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 财务数据覆盖率图表 -->
+<div class="section">
+  <h2>📉 财务数据年度覆盖率</h2>
+  <div id="chart_coverage" style="width:100%;height:350px;background:#161b22;border:1px solid #30363d;border-radius:10px"></div>
+</div>
+
+<!-- 数据目录结构 -->
+<div class="section">
+  <h2>📁 数据存储结构</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>路径</th><th>类型</th><th>说明</th><th>大小</th></tr></thead>
+      <tbody>
+        <tr><td style="color:#58a6ff">data/cache/daily/</td><td>目录</td><td>5,130个parquet文件，每只股票一个</td><td>~3.2 GB</td></tr>
+        <tr><td style="color:#58a6ff">data/cache/daily/_benchmark_000300.parquet</td><td>文件</td><td>沪深300指数日K（基准）</td><td>~120 KB</td></tr>
+        <tr><td style="color:#58a6ff">data/cache/financials/</td><td>目录</td><td>5,517个parquet文件（已替换为全量数据）</td><td>~85 MB</td></tr>
+        <tr><td style="color:#58a6ff">data/cache/financials_full.parquet</td><td>文件</td><td>全量财务数据合并版（备用）</td><td>~35 MB</td></tr>
+        <tr><td style="color:#58a6ff">data/cache/financials_backup/</td><td>目录</td><td>旧财务数据备份（2010Q1起）</td><td>~28 MB</td></tr>
+        <tr><td style="color:#58a6ff">data/cache/dividend_history.parquet</td><td>文件</td><td>分红历史（2008~2024）</td><td>~2.1 MB</td></tr>
+        <tr><td style="color:#58a6ff">data/cache/industry_market_cap.parquet</td><td>文件</td><td>行业分类映射</td><td>~1.8 MB</td></tr>
+        <tr><td style="color:#58a6ff">data/cache/market_cap.parquet</td><td>文件</td><td>股票名称映射</td><td>~0.3 MB</td></tr>
+        <tr><td style="color:#d29922">scripts/download_full_data.py</td><td>脚本</td><td>全量数据下载器（AkShare + 4线程）</td><td>~6 KB</td></tr>
+        <tr><td style="color:#d29922">scripts/run_value_rotation_v3.py</td><td>脚本</td><td>回测主程序（筛选+评分+回测）</td><td>~18 KB</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 策略流程 -->
+<div class="section">
+  <h2>🔄 策略执行流程</h2>
+  <div class="flow">
+    <div class="flow-row">
+      <div class="flow-step active">
+        <div class="s-label">① 数据加载</div>
+        <div class="s-desc">日K线(parquet) + 财务数据(EPS/BPS) + 分红数据(股息率) + 行业分类 + 沪深300基准</div>
+      </div>
+    </div>
+    <div class="flow-arrow-v">↓</div>
+    <div class="flow-row">
+      <div class="flow-step active">
+        <div class="s-label">② 好公司筛选（基本面）</div>
+        <div class="s-desc">上市满5年 → EPS连续5年正 → BPS增长(最新≥最早×70%) → 日K≥200天 → 价格>0</div>
+      </div>
+    </div>
+    <div class="flow-arrow-v">↓</div>
+    <div class="flow-row">
+      <div class="flow-step active">
+        <div class="s-label">③ 月度估值评分</div>
+        <div class="s-desc">每月第一个交易日 → 取上一年股息率>3% → 计算PE/PB上市以来分位 → score = PE分位×0.4 + PB分位×0.6 → PE<50且PB<5</div>
+      </div>
+    </div>
+    <div class="flow-arrow-v">↓</div>
+    <div class="flow-row">
+      <div class="flow-step">
+        <div class="s-label">④ 回测引擎（逐日模拟）</div>
+        <div class="s-desc">每月调仓 → 买入(score<50%, 行业≤2只, 等权) → 卖出(score>80% 或 亏损>20%) → 计算手续费/印花税</div>
+      </div>
+    </div>
+    <div class="flow-arrow-v">↓</div>
+    <div class="flow-row">
+      <div class="flow-step">
+        <div class="s-label">⑤ 绩效评估</div>
+        <div class="s-desc">总收益率 / 年化 / 最大回撤 / 夏普比率 / 胜率 / 年度收益 → CSV + HTML报告</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 策略参数 -->
+<div class="section">
+  <h2>⚙️ 策略参数</h2>
+  <div class="rules">
+    <div class="rule">
+      <h4>🟢 买入条件</h4>
+      <ul>
+        <li>通过好公司基本面筛选</li>
+        <li>上一年 <strong>股息率 > 3%</strong></li>
+        <li>PE/PB综合评分 <strong>< 50%</strong>（上市以来全量窗口）</li>
+        <li>绝对估值安全门: <strong>PE < 50 且 PB < 5</strong></li>
+        <li>同行业持仓 <strong>≤ 2只</strong></li>
+        <li>价格 > 2元</li>
+        <li>最少持仓: <strong>30天</strong>历史数据</li>
+      </ul>
+    </div>
+    <div class="rule">
+      <h4>🔴 卖出条件</h4>
+      <ul>
+        <li>PE/PB综合评分 <strong>> 80%</strong>（估值回归）</li>
+        <li>单股亏损 <strong>> 20%</strong>（止损）</li>
+        <li>最多持仓: <strong>10只</strong>等权配置</li>
+      </ul>
+      <h4 style="margin-top:12px">💰 交易成本</h4>
+      <ul>
+        <li>佣金: <strong>0.025%</strong>（最低5元）</li>
+        <li>印花税: <strong>0.05%</strong>（仅卖出）</li>
+        <li>滑点: <strong>0.1%</strong></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- 回测结果概览 -->
+<div class="section">
+  <h2>📊 当前回测结果（v3 · 2010-01 ~ 2025-05 · 初始100万）</h2>
+  <div class="cards">
+    <div class="card">
+      <div class="label">总收益率</div>
+      <div class="val g">+230.4%</div>
+      <div class="detail">基准(沪深300) +276%</div>
+    </div>
+    <div class="card">
+      <div class="label">年化收益率</div>
+      <div class="val g">+8.42%</div>
+      <div class="detail">回测期 15.4 年</div>
+    </div>
+    <div class="card">
+      <div class="label">最大回撤</div>
+      <div class="val r">-75.3%</div>
+      <div class="detail">⚠️ 仍需优化</div>
+    </div>
+    <div class="card">
+      <div class="label">夏普比率</div>
+      <div class="val y">0.38</div>
+      <div class="detail">风险调整收益一般</div>
+    </div>
+    <div class="card">
+      <div class="label">已平仓交易</div>
+      <div class="val">23 <span style="font-size:14px;color:#8b949e">笔</span></div>
+      <div class="detail">胜率 26.1% (6/23)</div>
+    </div>
+    <div class="card">
+      <div class="label">平均持仓时间</div>
+      <div class="val b">309 <span style="font-size:14px;color:#8b949e">天</span></div>
+      <div class="detail">约 10 个月</div>
+    </div>
+    <div class="card">
+      <div class="label">平均盈利</div>
+      <div class="val g">+58,760</div>
+      <div class="detail">盈亏比 2.34</div>
+    </div>
+    <div class="card">
+      <div class="label">平均亏损</div>
+      <div class="val r">-25,133</div>
+      <div class="detail">止损-20%控制</div>
+    </div>
+  </div>
+</div>
+
+<!-- 已知问题 -->
+<div class="section">
+  <h2>⚠️ 已知问题 & 优化方向</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>状态</th><th>问题</th><th>影响</th><th>解决方案</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span style="color:#3fb950">✅ 已修复</span></td>
+          <td>datetime64精度不匹配（ms vs ns）</td>
+          <td>0笔交易</td>
+          <td>统一为datetime64[ns]</td>
+        </tr>
+        <tr>
+          <td><span style="color:#3fb950">✅ 已修复</span></td>
+          <td>NaN股息率漏网（is None 不能捕获NaN）</td>
+          <td>无分红股票被错误纳入</td>
+          <td>改用 pd.isna()</td>
+        </tr>
+        <tr>
+          <td><span style="color:#3fb950">✅ 已修复</span></td>
+          <td>无绝对估值上限（PE=143被当"低估"）</td>
+          <td>买入天价股票</td>
+          <td>加 PE<50, PB<5 门控</td>
+        </tr>
+        <tr>
+          <td><span style="color:#3fb950">✅ 已修复</span></td>
+          <td>财务数据仅2010年起（无法做真正的全量窗口）</td>
+          <td>估值分位失真</td>
+          <td>重新下载 1988年起数据</td>
+        </tr>
+        <tr>
+          <td><span style="color:#d29922">🔄 待优化</span></td>
+          <td>最大回撤 -75.3%（熊市无防御）</td>
+          <td>2017/2018/2023连续亏损</td>
+          <td>加动量过滤 / 择时 / 收紧估值</td>
+        </tr>
+        <tr>
+          <td><span style="color:#d29922">🔄 待优化</span></td>
+          <td>胜率 26.1%（赚少亏多）</td>
+          <td>依赖少数大赚弥补多次小亏</td>
+          <td>提高买入门槛 / 加入趋势确认</td>
+        </tr>
+        <tr>
+          <td><span style="color:#d29922">🔄 待优化</span></td>
+          <td>000001日K只有2018年起</td>
+          <td>部分股票历史数据不完整</td>
+          <td>用 akshare 补全前复权数据</td>
+        </tr>
+        <tr>
+          <td><span style="color:#f85149">⚠️ 风险</span></td>
+          <td>BPS有效仅61.1%（早期财务缺失）</td>
+          <td>影响PB分位准确性</td>
+          <td>可用 equity/总股本 手动计算</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 数据下载流程 -->
+<div class="section">
+  <h2>🌐 数据获取方式</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>数据</th><th>接口</th><th>速度</th><th>频率</th><th>覆盖</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>日K线</td>
+          <td><code style="color:#d29922">ak.stock_zh_a_hist(adjust="qfq")</code></td>
+          <td>~0.3s/只</td>
+          <td>日频</td>
+          <td>1990年至今</td>
+        </tr>
+        <tr>
+          <td>财务指标</td>
+          <td><code style="color:#d29922">ak.stock_financial_abstract()</code></td>
+          <td>~1.0s/只</td>
+          <td>季频</td>
+          <td>1988年至今（EPS/BPS/ROE/营收/利润）</td>
+        </tr>
+        <tr>
+          <td>分红历史</td>
+          <td><code style="color:#d29922">ak.stock_history_dividend()</code></td>
+          <td>~1.5s/只</td>
+          <td>年频</td>
+          <td>2008年至今</td>
+        </tr>
+        <tr>
+          <td>股票列表</td>
+          <td><code style="color:#d29922">ak.stock_info_a_code_name()</code></td>
+          <td>~3s</td>
+          <td>按需</td>
+          <td>全部A股</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+
+<div class="ft">OpenClaw 🦴 · A股量化回测系统 · 数据截至 2026-05</div>
+
+<script>
+// 财务数据覆盖率图表
+var chart = echarts.init(document.getElementById('chart_coverage'));
+var years = ['2000','2001','2002','2003','2004','2005','2006','2007','2008','2009',
+             '2010','2011','2012','2013','2014','2015','2016','2017','2018','2019',
+             '2020','2021','2022','2023','2024','2025'];
+var totalD = [1505,1662,2479,2645,2838,2987,3435,4111,4501,5148,5542,6296,6716,7291,7580,7746,8122,8491,8918,9098,9177,9449,9799,9937,10035,10055];
+var epsD   = [1007,1518,1425,1519,1835,1889,3034,3792,4311,4596,5159,6065,6516,7020,7320,7627,7947,8288,8649,8860,9045,9388,9757,9908,10026,10051];
+var bpsD   = [832,914,1718,1791,1958,2067,2285,2761,3103,3307,3839,4197,4406,4568,4676,4785,4890,4939,5110,5145,5151,5369,5709,5861,5947,6027];
+var epsPct = epsD.map(function(v,i){return Math.round(v/totalD[i]*100)});
+var bpsPct = bpsD.map(function(v,i){return Math.round(v/totalD[i]*100)});
+
+chart.setOption({
+  backgroundColor:'transparent',
+  tooltip:{trigger:'axis',backgroundColor:'#1e2530',borderColor:'#30363d',textStyle:{color:'#c9d1d9',fontSize:12}},
+  legend:{data:['股票总数','EPS覆盖率','BPS覆盖率'],textStyle:{color:'#8b949e'},top:6},
+  grid:{left:60,right:40,top:40,bottom:30},
+  xAxis:{type:'category',data:years,axisLabel:{color:'#484f58',fontSize:10,rotate:45},axisLine:{lineStyle:{color:'#30363d'}}},
+  yAxis:[
+    {type:'value',name:'股票数',nameTextStyle:{color:'#484f58',fontSize:10},axisLabel:{color:'#484f58',fontSize:10},splitLine:{lineStyle:{color:'#21262d'}}},
+    {type:'value',name:'覆盖率%',nameTextStyle:{color:'#484f58',fontSize:10},axisLabel:{color:'#484f58',fontSize:10},min:0,max:100,splitLine:{show:false}}
+  ],
+  series:[
+    {name:'股票总数',type:'bar',data:totalD,itemStyle:{color:'#30363d',borderRadius:[3,3,0,0]},barMaxWidth:16},
+    {name:'EPS覆盖率',type:'line',yAxisIndex:1,data:epsPct,lineStyle:{color:'#3fb950',width:2},itemStyle:{color:'#3fb950'},symbol:'none',areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(63,185,80,0.15)'},{offset:1,color:'rgba(63,185,80,0)'}]}}},
+    {name:'BPS覆盖率',type:'line',yAxisIndex:1,data:bpsPct,lineStyle:{color:'#58a6ff',width:2},itemStyle:{color:'#58a6ff'},symbol:'none',areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(88,166,255,0.15)'},{offset:1,color:'rgba(88,166,255,0)'}]}}}
+  ]
+});
+window.addEventListener('resize',function(){chart.resize()});
+</script>
+</body></html>

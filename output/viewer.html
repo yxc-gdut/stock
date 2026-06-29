@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>交易记录查看器</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; padding: 20px; }
+h1 { text-align: center; margin-bottom: 20px; color: #38bdf8; font-size: 24px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; justify-content: center; }
+.tab { padding: 8px 20px; border: 1px solid #334155; border-radius: 6px; background: #1e293b; color: #94a3b8; cursor: pointer; font-size: 14px; }
+.tab.active { background: #0ea5e9; color: #fff; border-color: #0ea5e9; }
+.controls { display: flex; gap: 12px; margin-bottom: 16px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.controls input { padding: 6px 12px; border: 1px solid #334155; border-radius: 4px; background: #1e293b; color: #e2e8f0; font-size: 13px; }
+.controls select { padding: 6px 10px; border: 1px solid #334155; border-radius: 4px; background: #1e293b; color: #e2e8f0; font-size: 13px; }
+.controls button { padding: 6px 14px; border: none; border-radius: 4px; background: #0ea5e9; color: #fff; cursor: pointer; font-size: 13px; }
+.controls button:hover { background: #0284c7; }
+.stats { display: flex; gap: 16px; margin-bottom: 16px; justify-content: center; flex-wrap: wrap; }
+.stat { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px 20px; text-align: center; min-width: 120px; }
+.stat .label { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+.stat .value { font-size: 18px; font-weight: bold; }
+.stat .value.green { color: #4ade80; }
+.stat .value.red { color: #f87171; }
+.stat .value.blue { color: #38bdf8; }
+.table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid #334155; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { background: #1e293b; color: #94a3b8; font-weight: 600; padding: 10px 12px; text-align: left; position: sticky; top: 0; z-index: 1; border-bottom: 2px solid #334155; cursor: pointer; user-select: none; white-space: nowrap; }
+th:hover { color: #e2e8f0; }
+td { padding: 8px 12px; border-bottom: 1px solid #1e293b; white-space: nowrap; }
+tr:hover td { background: #1e293b; }
+.buy { color: #f87171; font-weight: 600; }
+.sell { color: #4ade80; font-weight: 600; }
+.profit { color: #4ade80; }
+.loss { color: #f87171; }
+.pagination { display: flex; gap: 6px; margin-top: 16px; justify-content: center; align-items: center; }
+.pagination button { padding: 6px 12px; border: 1px solid #334155; border-radius: 4px; background: #1e293b; color: #94a3b8; cursor: pointer; }
+.pagination button.active { background: #0ea5e9; color: #fff; border-color: #0ea5e9; }
+.pagination span { color: #94a3b8; font-size: 13px; }
+.info { text-align: center; color: #64748b; font-size: 13px; margin-top: 8px; }
+
+/* Nav Chart */
+.chart-container { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 16px; margin-bottom: 16px; height: 300px; }
+.chart-container canvas { width: 100% !important; height: 100% !important; }
+</style>
+</head>
+<body>
+
+<h1>📊 回测数据查看器</h1>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('trades')">交易记录 (215笔)</div>
+  <div class="tab" onclick="switchTab('nav')">净值曲线 (3727日)</div>
+</div>
+
+<!-- Trades Panel -->
+<div id="trades-panel">
+  <div class="stats" id="stats"></div>
+  <div class="controls">
+    <input type="text" id="search" placeholder="搜索代码/名称..." oninput="filterTable()">
+    <select id="op-filter" onchange="filterTable()">
+      <option value="">全部操作</option>
+      <option value="buy">仅买入</option>
+      <option value="sell">仅卖出</option>
+    </select>
+    <select id="page-size" onchange="changePageSize()">
+      <option value="20">20条/页</option>
+      <option value="50" selected>50条/页</option>
+      <option value="100">100条/页</option>
+      <option value="all">全部</option>
+    </select>
+  </div>
+  <div class="table-wrap" style="max-height: 600px; overflow-y: auto;">
+    <table id="trades-table">
+      <thead><tr>
+        <th onclick="sortTable(0)">#</th>
+        <th onclick="sortTable(1)">日期</th>
+        <th onclick="sortTable(2)">代码</th>
+        <th onclick="sortTable(3)">名称</th>
+        <th onclick="sortTable(4)">操作</th>
+        <th onclick="sortTable(5)">价格</th>
+        <th onclick="sortTable(6)">股数</th>
+        <th onclick="sortTable(7)">金额</th>
+        <th onclick="sortTable(8)">佣金</th>
+        <th onclick="sortTable(9)">印花税</th>
+        <th onclick="sortTable(10)">盈亏</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="pagination" id="pagination"></div>
+  <div class="info" id="info"></div>
+</div>
+
+<!-- Nav Panel -->
+<div id="nav-panel" style="display:none">
+  <div class="stats" id="nav-stats"></div>
+  <div class="chart-container">
+    <canvas id="nav-chart"></canvas>
+  </div>
+  <div class="controls">
+    <input type="text" id="nav-search" placeholder="搜索日期..." oninput="filterNav()">
+    <select id="nav-page-size" onchange="changeNavPageSize()">
+      <option value="50">50条/页</option>
+      <option value="100" selected>100条/页</option>
+      <option value="500">500条/页</option>
+      <option value="all">全部</option>
+    </select>
+  </div>
+  <div class="table-wrap" style="max-height: 500px; overflow-y: auto;">
+    <table>
+      <thead><tr>
+        <th>日期</th>
+        <th>净值 (equity)</th>
+        <th>日收益率</th>
+        <th>累计收益率</th>
+      </tr></thead>
+      <tbody id="nav-tbody"></tbody>
+    </table>
+  </div>
+  <div class="pagination" id="nav-pagination"></div>
+  <div class="info" id="nav-info"></div>
+</div>
+
+<script>
+const TRADES_CSV = `日期,代码,名称,操作,价格,股数,金额,佣金,印花税,盈亏
+2010-05-14,000058,深 赛 格,buy,5.86,17000,99574.34,24.89,0.00,
+2010-05-14,000407,胜利股份,buy,5.11,19500,99574.34,24.89,0.00,
+2010-05-14,000554,泰山石油,buy,7.20,13800,99346.05,24.83,0.00,
+2010-05-14,000683,博源化工,buy,3.65,27300,99769.58,24.94,0.00,`;
+
+const NAV_CSV = `date,equity
+2010-01-04,1000000.0`;
+
+// We'll load real data from CSV files via fetch
+let tradesData = [];
+let navData = [];
+let filteredTrades = [];
+let filteredNav = [];
+let currentPage = 1;
+let navCurrentPage = 1;
+let sortCol = -1;
+let sortDir = 1;
+
+// Parse CSV
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  const headers = lines[0].split(',');
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const vals = lines[i].split(',');
+    if (vals.length >= headers.length) {
+      const row = {};
+      headers.forEach((h, j) => row[h.trim()] = vals[j].trim());
+      rows.push(row);
+    }
+  }
+  return { headers, rows };
+}
+
+// Load data
+async function loadData() {
+  const [tRes, nRes] = await Promise.all([
+    fetch('trades_value_2010_2025.csv'),
+    fetch('value_nav.csv')
+  ]);
+  const tParsed = parseCSV(await tRes.text());
+  tradesData = tParsed.rows;
+  
+  const nParsed = parseCSV(await nRes.text());
+  navData = nParsed.rows;
+  
+  initStats();
+  filteredTrades = [...tradesData];
+  filteredNav = [...navData];
+  renderTrades();
+  initNavStats();
+  renderNav();
+}
+
+// Stats
+function initStats() {
+  const buys = tradesData.filter(r => r['操作'] === 'buy');
+  const sells = tradesData.filter(r => r['操作'] === 'sell');
+  const totalAmount = tradesData.reduce((s, r) => s + parseFloat(r['金额'] || 0), 0);
+  const totalFee = tradesData.reduce((s, r) => s + parseFloat(r['佣金'] || 0) + parseFloat(r['印花税'] || 0), 0);
+  const profits = sells.map(r => parseFloat(r['盈亏'] || 0)).filter(v => v !== 0);
+  const totalProfit = profits.reduce((s, v) => s + v, 0);
+  
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="label">总交易笔数</div><div class="value blue">${tradesData.length}</div></div>
+    <div class="stat"><div class="label">买入 / 卖出</div><div class="value blue">${buys.length} / ${sells.length}</div></div>
+    <div class="stat"><div class="label">总成交金额</div><div class="value blue">${(totalAmount/10000).toFixed(1)}万</div></div>
+    <div class="stat"><div class="label">总手续费</div><div class="value">${totalFee.toFixed(0)}</div></div>
+    <div class="stat"><div class="label">已实现盈亏</div><div class="value ${totalProfit>=0?'green':'red'}">${totalProfit>=0?'+':''}${totalProfit.toFixed(0)}</div></div>
+  `;
+}
+
+function initNavStats() {
+  if (navData.length < 2) return;
+  const first = parseFloat(navData[0]['equity']);
+  const last = parseFloat(navData[navData.length-1]['equity']);
+  const max = Math.max(...navData.map(r => parseFloat(r['equity'])));
+  const min = Math.min(...navData.map(r => parseFloat(r['equity'])));
+  const ret = ((last - first) / first * 100).toFixed(2);
+  
+  document.getElementById('nav-stats').innerHTML = `
+    <div class="stat"><div class="label">起止日期</div><div class="value blue" style="font-size:13px">${navData[0]['date']} ~ ${navData[navData.length-1]['date']}</div></div>
+    <div class="stat"><div class="label">初始净值</div><div class="value blue">${(first/10000).toFixed(1)}万</div></div>
+    <div class="stat"><div class="label">最终净值</div><div class="value ${last>=first?'green':'red'}">${(last/10000).toFixed(1)}万</div></div>
+    <div class="stat"><div class="label">累计收益</div><div class="value ${parseFloat(ret)>=0?'green':'red'}">${parseFloat(ret)>=0?'+':''}${ret}%</div></div>
+    <div class="stat"><div class="label">最高净值</div><div class="value green">${(max/10000).toFixed(1)}万</div></div>
+    <div class="stat"><div class="label">最低净值</div><div class="value red">${(min/10000).toFixed(1)}万</div></div>
+    <div class="stat"><div class="label">最大回撤</div><div class="value red">${((max-min)/max*100).toFixed(2)}%</div></div>
+  `;
+}
+
+// Filter
+function filterTable() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const op = document.getElementById('op-filter').value;
+  filteredTrades = tradesData.filter(r => {
+    const matchQ = !q || r['代码'].includes(q) || (r['名称']||'').toLowerCase().includes(q) || r['日期'].includes(q);
+    const matchOp = !op || r['操作'] === op;
+    return matchQ && matchOp;
+  });
+  currentPage = 1;
+  renderTrades();
+}
+
+function filterNav() {
+  const q = document.getElementById('nav-search').value.toLowerCase();
+  filteredNav = navData.filter(r => !q || r['date'].includes(q));
+  navCurrentPage = 1;
+  renderNav();
+}
+
+// Sort
+function sortTable(col) {
+  if (sortCol === col) sortDir *= -1;
+  else { sortCol = col; sortDir = 1; }
+  
+  const keys = ['_idx','日期','代码','名称','操作','价格','股数','金额','佣金','印花税','盈亏'];
+  const key = keys[col];
+  filteredTrades.sort((a, b) => {
+    let va = col === 0 ? a._idx : a[key];
+    let vb = col === 0 ? b._idx : b[key];
+    if (col >= 5) { va = parseFloat(va) || 0; vb = parseFloat(vb) || 0; }
+    if (va < vb) return -1 * sortDir;
+    if (va > vb) return 1 * sortDir;
+    return 0;
+  });
+  renderTrades();
+}
+
+// Render trades
+function renderTrades() {
+  const pageSize = document.getElementById('page-size').value;
+  const total = filteredTrades.length;
+  const size = pageSize === 'all' ? total : parseInt(pageSize);
+  const pages = Math.ceil(total / size);
+  const start = (currentPage - 1) * size;
+  const page = filteredTrades.slice(start, start + size);
+  
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = page.map((r, i) => {
+    const pnl = parseFloat(r['盈亏'] || 0);
+    const pnlClass = pnl > 0 ? 'profit' : pnl < 0 ? 'loss' : '';
+    const pnlText = r['盈亏'] && r['盈亏'] !== '' ? (pnl > 0 ? '+' : '') + pnl.toFixed(0) : '-';
+    return `<tr>
+      <td>${start + i + 1}</td>
+      <td>${r['日期']}</td>
+      <td>${r['代码']}</td>
+      <td>${r['名称']}</td>
+      <td class="${r['操作']}">${r['操作']==='buy'?'买入':'卖出'}</td>
+      <td>${parseFloat(r['价格']).toFixed(2)}</td>
+      <td>${parseInt(r['股数']).toLocaleString()}</td>
+      <td>${parseFloat(r['金额']).toLocaleString()}</td>
+      <td>${parseFloat(r['佣金']).toFixed(2)}</td>
+      <td>${parseFloat(r['印花税']).toFixed(2)}</td>
+      <td class="${pnlClass}">${pnlText}</td>
+    </tr>`;
+  }).join('');
+  
+  // Pagination
+  let pagHtml = '';
+  if (pages > 1) {
+    pagHtml += `<button onclick="goPage(${Math.max(1,currentPage-1)})" ${currentPage===1?'disabled':''}>上一页</button>`;
+    const maxBtns = 7;
+    let ps = Math.max(1, currentPage - 3);
+    let pe = Math.min(pages, ps + maxBtns - 1);
+    ps = Math.max(1, pe - maxBtns + 1);
+    for (let p = ps; p <= pe; p++) {
+      pagHtml += `<button class="${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    }
+    pagHtml += `<button onclick="goPage(${Math.min(pages,currentPage+1)})" ${currentPage===pages?'disabled':''}>下一页</button>`;
+  }
+  document.getElementById('pagination').innerHTML = pagHtml;
+  document.getElementById('info').textContent = `共 ${total} 条记录，第 ${currentPage}/${pages || 1} 页`;
+}
+
+function goPage(p) { currentPage = p; renderTrades(); }
+function changePageSize() { currentPage = 1; renderTrades(); }
+
+// Render nav
+function renderNav() {
+  const pageSize = document.getElementById('nav-page-size').value;
+  const total = filteredNav.length;
+  const size = pageSize === 'all' ? total : parseInt(pageSize);
+  const pages = Math.ceil(total / size);
+  const start = (navCurrentPage - 1) * size;
+  const page = filteredNav.slice(start, start + size);
+  const firstEq = parseFloat(navData[0]['equity']);
+  
+  document.getElementById('nav-tbody').innerHTML = page.map(r => {
+    const eq = parseFloat(r['equity']);
+    const idx = navData.indexOf(r);
+    const prev = idx > 0 ? parseFloat(navData[idx-1]['equity']) : eq;
+    const daily = ((eq - prev) / prev * 100).toFixed(3);
+    const cum = ((eq - firstEq) / firstEq * 100).toFixed(2);
+    const dailyClass = parseFloat(daily) > 0 ? 'profit' : parseFloat(daily) < 0 ? 'loss' : '';
+    return `<tr>
+      <td>${r['date']}</td>
+      <td>${eq.toLocaleString()}</td>
+      <td class="${dailyClass}">${parseFloat(daily)>0?'+':''}${daily}%</td>
+      <td class="${parseFloat(cum)>=0?'profit':'loss'}">${parseFloat(cum)>=0?'+':''}${cum}%</td>
+    </tr>`;
+  }).join('');
+  
+  let pagHtml = '';
+  if (pages > 1) {
+    pagHtml += `<button onclick="goNavPage(${Math.max(1,navCurrentPage-1)})" ${navCurrentPage===1?'disabled':''}>上一页</button>`;
+    const maxBtns = 7;
+    let ps = Math.max(1, navCurrentPage - 3);
+    let pe = Math.min(pages, ps + maxBtns - 1);
+    ps = Math.max(1, pe - maxBtns + 1);
+    for (let p = ps; p <= pe; p++) {
+      pagHtml += `<button class="${p===navCurrentPage?'active':''}" onclick="goNavPage(${p})">${p}</button>`;
+    }
+    pagHtml += `<button onclick="goNavPage(${Math.min(pages,navCurrentPage+1)})" ${navCurrentPage===pages?'disabled':''}>下一页</button>`;
+  }
+  document.getElementById('nav-pagination').innerHTML = pagHtml;
+  document.getElementById('nav-info').textContent = `共 ${total} 个交易日，第 ${navCurrentPage}/${pages || 1} 页`;
+}
+
+function goNavPage(p) { navCurrentPage = p; renderNav(); }
+function changeNavPageSize() { navCurrentPage = 1; renderNav(); }
+
+// Tabs
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (tab==='trades'&&i===0)||(tab==='nav'&&i===1)));
+  document.getElementById('trades-panel').style.display = tab==='trades'?'block':'none';
+  document.getElementById('nav-panel').style.display = tab==='nav'?'block':'none';
+  if (tab === 'nav' && navData.length > 0) drawChart();
+}
+
+// Chart (simple canvas)
+function drawChart() {
+  const canvas = document.getElementById('nav-chart');
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width - 32;
+  canvas.height = rect.height - 32;
+  
+  const w = canvas.width, h = canvas.height;
+  const pad = { top: 20, right: 20, bottom: 30, left: 80 };
+  
+  const equities = navData.map(r => parseFloat(r['equity']));
+  const minV = Math.min(...equities);
+  const maxV = Math.max(...equities);
+  const range = maxV - minV || 1;
+  
+  ctx.clearRect(0, 0, w, h);
+  
+  // Grid
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + (h - pad.top - pad.bottom) * i / 4;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(w - pad.right, y); ctx.stroke();
+    const val = maxV - range * i / 4;
+    ctx.fillStyle = '#64748b'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText((val/10000).toFixed(1) + '万', pad.left - 8, y + 4);
+  }
+  
+  // Line
+  const step = (w - pad.left - pad.right) / (equities.length - 1);
+  ctx.beginPath();
+  ctx.strokeStyle = '#0ea5e9';
+  ctx.lineWidth = 1.5;
+  equities.forEach((v, i) => {
+    const x = pad.left + i * step;
+    const y = pad.top + (1 - (v - minV) / range) * (h - pad.top - pad.bottom);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  
+  // Fill
+  const lastX = pad.left + (equities.length - 1) * step;
+  ctx.lineTo(lastX, h - pad.bottom);
+  ctx.lineTo(pad.left, h - pad.bottom);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
+  grad.addColorStop(0, 'rgba(14,165,233,0.3)');
+  grad.addColorStop(1, 'rgba(14,165,233,0)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  
+  // Baseline
+  const baseY = pad.top + (1 - (equities[0] - minV) / range) * (h - pad.top - pad.bottom);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(pad.left, baseY); ctx.lineTo(w - pad.right, baseY); ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // X-axis labels
+  ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  const labelCount = 6;
+  for (let i = 0; i <= labelCount; i++) {
+    const idx = Math.floor((equities.length - 1) * i / labelCount);
+    const x = pad.left + idx * step;
+    ctx.fillText(navData[idx]['date'], x, h - 8);
+  }
+}
+
+// Init
+loadData().catch(e => { document.body.innerHTML += `<p style="color:red;text-align:center">加载失败: ${e.message}</p>`; });
+</script>
+</body>
+</html>

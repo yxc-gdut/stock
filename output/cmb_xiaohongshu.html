@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>招商银行（600036）深度解析</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: #fafafa;
+    color: #333;
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 20px 16px 60px;
+  }
+  .header {
+    text-align: center;
+    padding: 32px 20px 24px;
+    background: linear-gradient(135deg, #c41230 0%, #e63946 50%, #ff6b6b 100%);
+    border-radius: 16px;
+    color: #fff;
+    margin-bottom: 24px;
+  }
+  .header h1 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+  .header .subtitle { font-size: 14px; opacity: 0.85; }
+  .header .price-tag {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 6px 20px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 20px;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .header .price-tag span { font-size: 14px; font-weight: 400; opacity: 0.8; }
+
+  .section {
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  .section-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title .emoji { font-size: 24px; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: #f8f9fa;
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  .kpi-card.highlight {
+    background: linear-gradient(135deg, #fff5f5, #ffe0e0);
+    border: 1px solid #ffcdd2;
+  }
+  .kpi-card .label { font-size: 12px; color: #888; margin-bottom: 4px; }
+  .kpi-card .value { font-size: 24px; font-weight: 800; color: #c41230; }
+  .kpi-card .value.green { color: #2e7d32; }
+  .kpi-card .unit { font-size: 12px; color: #666; }
+
+  .table-wrap {
+    overflow-x: auto;
+    margin: 12px 0;
+    border-radius: 12px;
+    border: 1px solid #eee;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    background: #f5f5f5;
+    padding: 10px 8px;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+    border-bottom: 2px solid #ddd;
+  }
+  thead th:first-child { text-align: center; }
+  tbody td {
+    padding: 8px;
+    text-align: right;
+    border-bottom: 1px solid #f0f0f0;
+    font-variant-numeric: tabular-nums;
+  }
+  tbody td:first-child { text-align: center; font-weight: 600; }
+  tbody tr:hover { background: #fff5f5; }
+  tbody tr.highlight { background: #fff0f0; }
+  tbody tr.highlight td { color: #c41230; font-weight: 700; }
+
+  .chart-container { position: relative; height: 300px; margin: 16px 0; }
+  .chart-container.tall { height: 380px; }
+
+  .pros-cons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .pros, .cons { border-radius: 12px; padding: 16px; }
+  .pros { background: #f0fdf4; border: 1px solid #bbf7d0; }
+  .cons { background: #fffbeb; border: 1px solid #fde68a; }
+  .pros h4 { color: #166534; margin-bottom: 8px; font-size: 15px; }
+  .cons h4 { color: #92400e; margin-bottom: 8px; font-size: 15px; }
+  .pros li, .cons li { font-size: 13px; margin-bottom: 6px; list-style: none; padding-left: 4px; }
+  .pros li::before { content: '✅ '; }
+  .cons li::before { content: '⚠️ '; }
+
+  .gauge-wrap { display: flex; justify-content: center; gap: 32px; margin: 16px 0; flex-wrap: wrap; }
+  .gauge { text-align: center; }
+  .gauge .gauge-label { font-size: 13px; color: #666; margin-bottom: 4px; }
+  .gauge-bar { width: 200px; height: 24px; background: #eee; border-radius: 12px; overflow: hidden; }
+  .gauge-fill {
+    height: 100%;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .gauge .gauge-val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+
+  .summary-box {
+    background: linear-gradient(135deg, #fef3f3, #fde8e8);
+    border: 1px solid #f5c6c6;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 16px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .summary-box strong { color: #c41230; }
+
+  .timeline { position: relative; padding-left: 24px; margin-top: 12px; }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 6px; top: 4px; bottom: 4px;
+    width: 2px;
+    background: linear-gradient(180deg, #c41230, #ffcdd2);
+  }
+  .timeline-item { position: relative; padding: 6px 0; font-size: 13px; }
+  .timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -22px; top: 12px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #c41230;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px #c41230;
+  }
+  .timeline-item .year { font-weight: 700; color: #c41230; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .tags span { padding: 4px 12px; background: #fff0f0; color: #c41230; border-radius: 20px; font-size: 12px; font-weight: 500; }
+
+  .verdict {
+    text-align: center;
+    padding: 20px;
+    background: linear-gradient(135deg, #e8f5e9, #f1f8e9);
+    border-radius: 12px;
+    margin-top: 16px;
+    border: 1px solid #c8e6c9;
+  }
+  .verdict .score { font-size: 48px; font-weight: 900; color: #2e7d32; }
+  .verdict .label { font-size: 14px; color: #555; margin-top: 4px; }
+  .verdict .desc { font-size: 13px; color: #666; margin-top: 8px; }
+
+  .note { font-size: 12px; color: #999; margin-top: 12px; padding-top: 12px; border-top: 1px solid #eee; }
+  .footer { text-align: center; padding: 20px; font-size: 12px; color: #aaa; }
+
+  @media (max-width: 480px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .pros-cons { grid-template-columns: 1fr; }
+    .header h1 { font-size: 22px; }
+    .kpi-card .value { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>🏦 招商银行（600036）深度解析</h1>
+    <div class="subtitle">上市时买入100万，24年后变成了多少？</div>
+    <div class="price-tag">
+      <span>2026.06.25 收盘价</span> ￥36.23 <span style="margin-left:8px;color:#ffd;color:rgba(255,255,255,0.7)">-1.44%</span>
+    </div>
+  </div>
+
+  <!-- 100万投资回报 -->
+  <div class="section">
+    <div class="section-title"><span class="emoji">💰</span> 上市时买入100万招行，现在有多少？</div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="label">投入本金</div>
+        <div class="value">100<span class="unit">万</span></div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="label">当前总资产</div>
+        <div class="value">748<span class="unit">万</span></div>
+      </div>
+      <div class="kpi-card highlight">
+        <div class="label">累计分红</div>
+        <div class="value green">251<span class="unit">万</span></div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">年化收益率</div>
+        <div class="value green">8.7<span class="unit">%</span></div>
+      </div>
+    </div>
+
+    <div class="chart-container">
+      <canvas id="wealthChart"></canvas>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>年度</th>
+            <th>每股分红(元)</th>
+            <th>当年分红(万)</th>
+            <th>累计分红(万)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>2002</td><td>0.12</td><td>1.6</td><td>1.6</td></tr>
+          <tr><td>2003</td><td>—</td><td>—</td><td>1.6</td></tr>
+          <tr><td>2004</td><td>—</td><td>—</td><td>1.6</td></tr>
+          <tr><td>2005</td><td>0.08</td><td>1.1</td><td>2.7</td></tr>
+          <tr><td>2006</td><td>0.12</td><td>1.6</td><td>4.4</td></tr>
+          <tr><td>2007</td><td>0.28</td><td>3.8</td><td>8.2</td></tr>
+          <tr><td>2008</td><td>—</td><td>—</td><td>8.2</td></tr>
+          <tr><td>2009</td><td>0.21</td><td>2.9</td><td>11.1</td></tr>
+          <tr><td>2010</td><td>0.29</td><td>4.0</td><td>15.1</td></tr>
+          <tr><td>2011</td><td>0.42</td><td>5.8</td><td>20.8</td></tr>
+          <tr><td>2012</td><td>0.63</td><td>8.6</td><td>29.5</td></tr>
+          <tr><td>2013</td><td>0.62</td><td>8.5</td><td>37.9</td></tr>
+          <tr><td>2014</td><td>0.67</td><td>9.2</td><td>47.1</td></tr>
+          <tr><td>2015</td><td>0.69</td><td>9.5</td><td>56.6</td></tr>
+          <tr><td>2016</td><td>0.74</td><td>10.1</td><td>66.7</td></tr>
+          <tr><td>2017</td><td>0.84</td><td>11.5</td><td>78.2</td></tr>
+          <tr><td>2018</td><td>0.94</td><td>12.9</td><td>91.1</td></tr>
+          <tr class="highlight"><td>2019</td><td>1.20</td><td>16.4</td><td>107.5 ← 分红超过本金！</td></tr>
+          <tr><td>2020</td><td>1.25</td><td>17.2</td><td>124.7</td></tr>
+          <tr><td>2021</td><td>1.52</td><td>20.8</td><td>145.5</td></tr>
+          <tr><td>2022</td><td>1.74</td><td>23.8</td><td>169.4</td></tr>
+          <tr><td>2023</td><td>1.97</td><td>27.0</td><td>196.4</td></tr>
+          <tr><td>2024</td><td>2.00</td><td>27.4</td><td>223.8</td></tr>
+          <tr><td>2025*</td><td>2.02</td><td>27.6</td><td>251.4</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">* 2025年为年报+中报合计分红，招行首次实施中期分红。上市发行价7.30元，100万买入136,986股。分红为含税金额。</div>
+  </div>
+
+  <!-- 股价走势 -->
+  <div class="section">
+    <div class="section-title"><span class="emoji">📈</span> 股价走势</div>
+    <div class="timeline">
+      <div class="timeline-item"><span class="year">2002</span> 刚上市，发行价7.30元</div>
+      <div class="timeline-item"><span class="year">2003</span> 上市第二年，收盘10.81元</div>
+      <div class="timeline-item"><span class="year">2004</span> 小幅回调至8.35元</div>
+      <div class="timeline-item"><span class="year">2005</span> 跌至6.58元（上市后最低点）</div>
+      <div class="timeline-item"><span class="year">2006</span> 股改行情启动，飙到16.36元</div>
+      <div class="timeline-item"><span class="year">2007</span> 大牛市冲高39.63元</div>
+      <div class="timeline-item"><span class="year">2008</span> 金融危机，暴跌至12.16元</div>
+      <div class="timeline-item"><span class="year">2009</span> 政策刺激，反弹到18.05元</div>
+      <div class="timeline-item"><span class="year">2010-12</span> 震荡整理，10-14元来回晃</div>
+      <div class="timeline-item"><span class="year">2013</span> 钱荒冲击，跌到10.89元</div>
+      <div class="timeline-item"><span class="year">2014</span> 新一轮牛市起步，涨到16.59元</div>
+      <div class="timeline-item"><span class="year">2015</span> 牛市高点17.99元</div>
+      <div class="timeline-item"><span class="year">2016</span> 横盘整理，收盘17.60元</div>
+      <div class="timeline-item"><span class="year">2017</span> 价值被重新发现，大涨到29.02元</div>
+      <div class="timeline-item"><span class="year">2018</span> 贸易摩擦影响，回调到25.20元</div>
+      <div class="timeline-item"><span class="year">2019</span> 涨到37.58元，市值逼近万亿</div>
+      <div class="timeline-item"><span class="year">2020</span> 疫情后冲到历史最高43.95元</div>
+      <div class="timeline-item"><span class="year">2021</span> 继续创新高48.71元（历史最高收盘价）</div>
+      <div class="timeline-item"><span class="year">2022-23</span> 连跌两年，跌到27.82元（腰斩44%）</div>
+      <div class="timeline-item"><span class="year">2024</span> V型大反弹，回到39.30元</div>
+      <div class="timeline-item"><span class="year">2025</span> 继续修复到42.10元</div>
+      <div class="timeline-item"><span class="year">2026.06</span> 目前36.23元</div>
+    </div>
+    <div class="chart-container">
+      <canvas id="priceChart"></canvas>
+    </div>
+  </div>
+
+  <!-- 净利润 -->
+  <div class="section">
+    <div class="section-title"><span class="emoji">📊</span> 每年赚多少钱？净利23年涨了87倍</div>
+
+    <p style="font-size:14px;color:#666;margin-bottom:12px;">招商银行从2002年赚17亿，到2025年净赚1502亿，<strong style="color:#c41230">23年增长了87倍</strong>。而且每年把净利润的约30%拿出来给股东分红，剩下的继续留在公司发展壮大。</p>
+
+    <div class="chart-container tall">
+      <canvas id="profitChart"></canvas>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>年度</th><th>净利润(亿元)</th><th>分给股东(亿元)</th><th>分红占利润</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>2002</td><td>17.3</td><td>—</td><td>—</td></tr>
+          <tr><td>2003</td><td>22.3</td><td>—</td><td>—</td></tr>
+          <tr><td>2004</td><td>31.4</td><td>—</td><td>—</td></tr>
+          <tr><td>2005</td><td>37.9</td><td>20.2</td><td>53%</td></tr>
+          <tr><td>2006</td><td>67.9</td><td>30.3</td><td>45%</td></tr>
+          <tr><td>2007</td><td>152.4</td><td>70.6</td><td>46%</td></tr>
+          <tr><td>2008</td><td>210.8</td><td>—</td><td>—</td></tr>
+          <tr><td>2009</td><td>182.3</td><td>53.0</td><td>29%</td></tr>
+          <tr><td>2010</td><td>257.7</td><td>73.1</td><td>28%</td></tr>
+          <tr><td>2011</td><td>361.3</td><td>105.9</td><td>29%</td></tr>
+          <tr><td>2012</td><td>452.7</td><td>158.9</td><td>35%</td></tr>
+          <tr><td>2013</td><td>517.4</td><td>156.4</td><td>30%</td></tr>
+          <tr><td>2014</td><td>559.1</td><td>169.0</td><td>30%</td></tr>
+          <tr><td>2015</td><td>577.0</td><td>174.0</td><td>30%</td></tr>
+          <tr><td>2016</td><td>620.8</td><td>186.6</td><td>30%</td></tr>
+          <tr><td>2017</td><td>701.5</td><td>211.8</td><td>30%</td></tr>
+          <tr><td>2018</td><td>805.6</td><td>237.1</td><td>29%</td></tr>
+          <tr><td>2019</td><td>928.7</td><td>302.6</td><td>33%</td></tr>
+          <tr><td>2020</td><td>973.4</td><td>316.0</td><td>32%</td></tr>
+          <tr><td>2021</td><td>1199.2</td><td>383.8</td><td>32%</td></tr>
+          <tr><td>2022</td><td>1380.1</td><td>438.3</td><td>32%</td></tr>
+          <tr><td>2023</td><td>1466.0</td><td>497.3</td><td>34%</td></tr>
+          <tr><td>2024</td><td>1483.9</td><td>504.4</td><td>34%</td></tr>
+          <tr class="highlight"><td>2025</td><td>1501.8</td><td>508.4</td><td>34%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note">2008年和2003-04年未分红（金融危机/上市初期），其余年份稳定在30%左右。</div>
+  </div>
+
+  <!-- 估值判断 -->
+  <div class="section">
+    <div class="section-title"><span class="emoji">🔍</span> 今天36.23元，值得入手吗？</div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>指标</th><th>当前值</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr class="highlight"><td>市盈率（利润倍数）</td><td>6.03倍</td><td>近10年最低水平，比91%的时间都便宜</td></tr>
+          <tr class="highlight"><td>市净率（净资产打折）</td><td>0.81倍</td><td>低于净资产，相当于打8折买</td></tr>
+          <tr><td>股息率</td><td>5.56%</td><td>一年分两次，买1万块股票到手556元</td></tr>
+          <tr><td>净资产收益率</td><td>13.4%</td><td>每100元净资产能赚13.4元</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="gauge-wrap">
+      <div class="gauge">
+        <div class="gauge-label">分红已收回投资本金</div>
+        <div class="gauge-bar"><div class="gauge-fill div">251%</div></div>
+        <div class="gauge-val">251%</div>
+      </div>
+    </div>
+
+    <div class="pros-cons">
+      <div class="pros">
+        <h4>✅ 买它的理由</h4>
+        <ul>
+          <li>估值极低，处于近10年最低水平</li>
+          <li>一年分两次，合计到手556元（每1万块）</li>
+          <li>每年净赚1500亿+，赚钱能力很强</li>
+          <li>连续24年分红，从不间断</li>
+          <li>分红年年涨，已经开始一年分两次</li>
+          <li>每100元净资产能赚13元，很优秀</li>
+          <li>银行股里的"优等生"，适合长期持有吃分红</li>
+        </ul>
+      </div>
+      <div class="cons">
+        <h4>⚠️ 需要注意的</h4>
+        <ul>
+          <li>赚钱增速放缓了（最近几年只涨1-6%）</li>
+          <li>每100元净资产赚的钱从17元降到13元</li>
+          <li>银行整体利润空间被压缩</li>
+          <li>房地产贷款风险需要留意</li>
+          <li>短期股价还在跌，不急着抄底</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="summary-box">
+      招商银行现在 <strong>利润倍数6倍、净资产打8折</strong>，估值处于近10年最低水平。<strong>花不到7年的利润就能买下整家公司</strong>。如果你是追求稳健分红的长线投资者，现在的价格性价比不错。买招行更多是买一份<strong>每年都能到账的分红现金流</strong>，而不是指望它短期内翻倍。
+    </div>
+
+    <div class="verdict">
+      <div class="score">适合入手</div>
+      <div class="label">适合打算长期持有、靠分红赚钱的稳健型投资者</div>
+      <div class="desc">估值够低 + 分红稳定 + 赚钱能力强 = 性价比不错的"收息资产"</div>
+    </div>
+  </div>
+
+  <div class="tags">
+    <span>#招商银行</span><span>#银行股</span><span>#价值投资</span><span>#股票分析</span>
+    <span>#分红股</span><span>#A股</span><span>#投资理财</span><span>#股息率</span>
+    <span>#长期持有</span><span>#躺赚</span>
+  </div>
+
+  <div class="footer">
+    数据来源：东方财富、腾讯财经、招商银行年报 | 生成时间：2026-06-25 | 仅供参考，不构成投资建议
+  </div>
+</div>
+
+<script>
+const wealthYears = ["2002", "2003", "2004", "2005", "2006", "2007", "2008", "2009", "2010", "2011", "2012", "2013", "2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025", "今天"];
+const costLine = [100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100];
+const marketLine = [111.5, 148.1, 114.4, 90.1, 224.1, 542.9, 166.6, 247.3, 175.5, 162.6, 188.4, 149.2, 227.3, 246.4, 241.1, 397.5, 345.2, 514.8, 602.1, 667.3, 510.4, 381.1, 538.4, 576.7, 496.3];
+const divLine = [1.6, 1.6, 1.6, 2.7, 4.4, 8.2, 8.2, 11.1, 15.1, 20.8, 29.5, 37.9, 47.1, 56.6, 66.7, 78.2, 91.1, 107.5, 124.7, 145.5, 169.4, 196.4, 223.8, 251.4, 251.4];
+const totalLine = [113.2, 149.7, 116.0, 92.9, 228.5, 551.1, 174.8, 258.4, 190.5, 183.4, 217.8, 187.1, 274.4, 303.0, 307.8, 475.8, 436.3, 622.3, 726.8, 812.8, 679.8, 577.5, 762.1, 828.1, 747.7];
+
+new Chart(document.getElementById('wealthChart'), {
+  type: 'line',
+  data: {
+    labels: wealthYears,
+    datasets: [
+      { label: '本金投入', data: costLine, borderColor: '#ccc', borderDash: [5,5], borderWidth: 2, pointRadius: 0, fill: false },
+      { label: '股票市值', data: marketLine, borderColor: '#1565c0', borderWidth: 2, pointRadius: 3, fill: { target: 0, above: 'rgba(21,101,192,0.1)' } },
+      { label: '累计分红', data: divLine, borderColor: '#2e7d32', borderWidth: 2, pointRadius: 3, fill: false },
+      { label: '总资产', data: totalLine, borderColor: '#c41230', borderWidth: 3, pointRadius: 4, fill: false }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { usePointStyle: true, font: { size: 12 } } } },
+    scales: {
+      y: { beginAtZero: true, title: { display: true, text: '万元' }, ticks: { callback: v => v + '万' } },
+      x: { ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+const priceYears = ["2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026.06"];
+const priceData = [8.14, 10.81, 8.35, 6.58, 16.36, 39.63, 12.16, 18.05, 12.81, 11.87, 13.75, 10.89, 16.59, 17.99, 17.6, 29.02, 25.2, 37.58, 43.95, 48.71, 37.26, 27.82, 39.3, 42.1, 36.23];
+
+new Chart(document.getElementById('priceChart'), {
+  type: 'line',
+  data: {
+    labels: priceYears,
+    datasets: [{
+      label: '年度收盘价（元）',
+      data: priceData,
+      borderColor: '#c41230',
+      backgroundColor: 'rgba(196,18,48,0.1)',
+      borderWidth: 2.5,
+      pointRadius: 4,
+      pointBackgroundColor: priceData.map((v, i) => i === priceData.length - 1 ? '#c41230' : '#fff'),
+      pointBorderColor: '#c41230',
+      pointBorderWidth: 2,
+      fill: true,
+      tension: 0.3
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { title: { display: true, text: '元' } },
+      x: { ticks: { font: { size: 10 }, maxRotation: 45 } }
+    }
+  }
+});
+
+const profitYears = ["2002","2003","2004","2005","2006","2007","2008","2009","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025"];
+const profitData = [17.3, 22.3, 31.4, 37.9, 67.9, 152.4, 210.8, 182.3, 257.7, 361.3, 452.7, 517.4, 559.1, 577.0, 620.8, 701.5, 805.6, 928.7, 973.4, 1199.2, 1380.1, 1466.0, 1483.9, 1501.8];
+
+new Chart(document.getElementById('profitChart'), {
+  type: 'bar',
+  data: {
+    labels: profitYears,
+    datasets: [{
+      label: '净利润（亿元）',
+      data: profitData,
+      backgroundColor: profitData.map((v, i) => i === profitData.length - 1 ? '#c41230' : 'rgba(196,18,48,0.5)'),
+      borderColor: '#c41230',
+      borderWidth: 1,
+      borderRadius: 4
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ctx.parsed.y.toLocaleString() + ' 亿' } }
+    },
+    scales: {
+      y: { beginAtZero: true, title: { display: true, text: '亿元' }, ticks: { callback: v => v.toLocaleString() } },
+      x: { ticks: { font: { size: 11 } } }
+    }
+  }
+});
+</script>
+</body>
+</html>
